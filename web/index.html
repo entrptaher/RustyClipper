@@ -1,0 +1,1419 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; img-src blob: data:; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+  />
+  <title>BloodyClipper · Local file compressor</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #151316;
+      --panel: #201d21;
+      --well: #191619;
+      --muted: #c1b3b9;
+      --line: #41383e;
+      --soft: #42242d;
+      --red: #ff8196;
+      --primary: #ce1639;
+      --focus: #ffaab3;
+      --ink: #fff9fa;
+      --good: #89daba;
+      font:
+        14px/1.45 -apple-system,
+        BlinkMacSystemFont,
+        'Segoe UI',
+        system-ui,
+        sans-serif;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      margin: 0;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    .btn {
+      display: inline-flex;
+      justify-content: center;
+      gap: 8px;
+      align-items: center;
+      cursor: pointer;
+      padding: 9px 14px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 10px;
+      font-weight: 590;
+      text-decoration: none;
+      line-height: 1.3;
+      min-height: 38px;
+    }
+    button:hover:not(:disabled),
+    .btn:hover {
+      background: var(--soft);
+      border-color: var(--red);
+    }
+    button:disabled {
+      opacity: 0.46;
+      cursor: default;
+    }
+    button.primary {
+      background: var(--primary);
+      color: white;
+      border-color: transparent;
+    }
+    button.primary:hover:not(:disabled) {
+      background: #ea2046;
+      color: white;
+    }
+    button.quiet {
+      color: var(--muted);
+      background: none;
+      border-color: transparent;
+    }
+    .accent {
+      color: var(--red);
+    }
+    .small,
+    small {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    b,
+    strong,
+    h1,
+    h2 {
+      font-weight: 640;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 20px;
+      letter-spacing: -0.6px;
+    }
+    h2 {
+      font-size: 16px;
+      letter-spacing: -0.3px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .spread {
+      justify-content: space-between;
+    }
+    main {
+      max-width: 1040px;
+      margin: auto;
+      padding: 26px 24px 40px;
+    }
+    header {
+      margin-bottom: 25px;
+    }
+    header svg {
+      width: 32px;
+      height: 37px;
+    }
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .status:before {
+      content: '';
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 8px;
+      border-radius: 100%;
+      background: var(--good);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 323px;
+      gap: 20px;
+      align-items: start;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      overflow: hidden;
+    }
+    .drop {
+      min-height: 392px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 15px;
+      flex-direction: column;
+      padding: 26px 16px;
+      position: relative;
+      background: radial-gradient(ellipse at 50% 34%, #52243088, transparent 65%);
+    }
+    .drop h2 {
+      font-size: 25px;
+      letter-spacing: -0.8px;
+    }
+    .drop p {
+      color: var(--muted);
+    }
+    .drop svg {
+      width: 99px;
+      height: 106px;
+    }
+    .art {
+      position: relative;
+      width: 180px;
+      height: 133px;
+    }
+    .art:before,
+    .art:after {
+      content: '';
+      position: absolute;
+      left: 10px;
+      bottom: 5px;
+      width: 160px;
+      height: 28px;
+      border: 1px solid #d344625e;
+      border-radius: 50%;
+    }
+    .art:after {
+      left: 35px;
+      bottom: 11px;
+      width: 110px;
+      height: 16px;
+      border-color: #f14c6b97;
+    }
+    .art svg {
+      position: relative;
+      z-index: 1;
+    }
+    .dragging .panel:first-child {
+      outline: 2px solid var(--red);
+      outline-offset: -3px;
+    }
+    .dragging .art svg {
+      filter: brightness(1.22);
+    }
+    .drop button {
+      min-width: 148px;
+    }
+    input {
+      accent-color: var(--primary);
+      margin: 0;
+    }
+    input[type='checkbox'] {
+      width: 17px;
+      height: 17px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    input[type='number'],
+    select {
+      min-height: 38px;
+      background: var(--well);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      width: 100%;
+      min-width: 0;
+      padding: 7px 10px;
+    }
+    input:focus-visible,
+    button:focus-visible,
+    select:focus-visible,
+    .btn:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 3px;
+    }
+    input[type='range'] {
+      width: 100%;
+      margin: 7px 0;
+      cursor: ew-resize;
+    }
+    .setting {
+      display: block;
+      margin: 17px 0;
+    }
+    .setting > select,
+    .setting > input {
+      margin-top: 6px;
+    }
+    .controls {
+      padding: 20px;
+    }
+    .controls h2 {
+      font-size: 17px;
+    }
+    .limits {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .limits label {
+      min-width: 0;
+    }
+    fieldset {
+      border: none;
+      margin: 0;
+      padding: 0;
+      min-width: 0;
+    }
+    aside label {
+      font-size: 13px;
+      font-weight: 540;
+    }
+    aside .small {
+      margin: 5px 0 0;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 18px 0;
+    }
+    .controls button {
+      width: 100%;
+      min-height: 44px;
+    }
+    .controls .stack {
+      display: grid;
+      gap: 9px;
+    }
+    #totals {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 8px;
+    }
+    #totals strong {
+      font-size: 17px;
+    }
+    #feedback {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 6px 0 14px;
+      overflow-wrap: anywhere;
+    }
+    #feedback.alert,
+    .error {
+      color: var(--red);
+    }
+    #feedback.ok,
+    .ok {
+      color: var(--good);
+    }
+    #notice {
+      color: var(--red);
+      margin-bottom: 15px;
+    }
+    #tray {
+      border-top: 1px solid var(--line);
+    }
+    .bar {
+      min-height: 56px;
+      padding: 8px 14px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .spacer {
+      flex: 1;
+    }
+    #list {
+      max-height: 324px;
+      overflow: auto;
+    }
+    .file {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      border-top: 1px solid var(--line);
+    }
+    .file.current {
+      background: var(--well);
+    }
+    .file button.inspect {
+      flex: 1;
+      text-align: left;
+      justify-content: start;
+      min-width: 0;
+      border: 0;
+      padding: 0;
+      background: transparent;
+    }
+    .file img,
+    .file video {
+      width: 44px;
+      height: 40px;
+      object-fit: cover;
+      border-radius: 7px;
+      background: var(--soft);
+    }
+    .file .info {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+    .file .name {
+      font-size: 13px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .info small {
+      font-weight: 440;
+      overflow-wrap: anywhere;
+    }
+    .file a {
+      color: var(--red);
+      text-decoration: none;
+      font-size: 13px;
+    }
+    .file a:hover {
+      text-decoration: underline;
+    }
+    .file button.remove {
+      padding: 5px 10px;
+      font-size: 19px;
+    }
+    #preview {
+      padding: 14px;
+    }
+    #frame {
+      position: relative;
+      height: 294px;
+      border-radius: 11px;
+      overflow: hidden;
+      background-color: var(--well);
+      background-image: conic-gradient(#8881 25%, transparent 0 50%, #8881 0 75%, transparent 0);
+      background-size: 18px 18px;
+    }
+    #frame img,
+    #frame video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .tag {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: #171318df;
+      color: white;
+      padding: 4px 8px;
+      font-size: 12px;
+      border-radius: 7px;
+    }
+    .tag.right {
+      left: auto;
+      right: 10px;
+    }
+    .guide {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #fff;
+      box-shadow: 0 0 4px #0006;
+    }
+    #compare {
+      display: grid;
+      gap: 12px;
+      align-items: center;
+      grid-template-columns: auto minmax(50px, 1fr) auto;
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    #videoChoice {
+      margin-top: 9px;
+    }
+    .note {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 12px;
+      max-width: 65ch;
+    }
+    .meter {
+      height: 4px;
+      background: var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .meter > div {
+      height: 100%;
+      background: var(--good);
+    }
+    .meter > div.over {
+      background: var(--red);
+    }
+    [hidden] {
+      display: none !important;
+    }
+    .spin {
+      animation: pulse 0.7s ease-in-out infinite alternate;
+    }
+    @keyframes pulse {
+      to {
+        opacity: 0.5;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation: none !important;
+      }
+    }
+    @media (max-width: 780px) {
+      main {
+        padding: 20px 14px;
+      }
+      .layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .drop {
+        min-height: 270px;
+        gap: 10px;
+        padding: 18px 12px;
+      }
+      .art {
+        height: 110px;
+      }
+      .art svg {
+        height: 83px;
+      }
+      header {
+        margin-bottom: 14px;
+      }
+      .file {
+        gap: 6px;
+        padding: 9px;
+      }
+      .file img,
+      .file video {
+        width: 34px;
+        height: 34px;
+      }
+      .bar {
+        padding: 6px 10px;
+        gap: 5px;
+      }
+      .bar button {
+        font-size: 13px;
+        padding: 6px 8px;
+      }
+      .controls {
+        padding: 16px;
+      }
+      #frame {
+        height: 220px;
+      }
+      .status {
+        font-size: 12px;
+      }
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        color-scheme: light;
+        --bg: #faf6f7;
+        --panel: white;
+        --well: #f6f3f3;
+        --muted: #735e66;
+        --line: #eadce0;
+        --soft: #fff0f2;
+        --red: #bd1333;
+        --focus: #d4193e;
+        --ink: #26151a;
+        --good: #087451;
+      }
+      .drop {
+        background: radial-gradient(ellipse at 50% 34%, #ffdce3aa, transparent 65%);
+      }
+    }
+  </style>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <radialGradient id="ruby" cx=".29" cy=".37" r=".74">
+          <stop stop-color="#ff3347" />
+          <stop offset=".45" stop-color="#de0b2c" />
+          <stop offset=".82" stop-color="#950021" />
+          <stop offset=".98" stop-color="#fa1738" />
+        </radialGradient>
+        <symbol id="drop" viewBox="0 0 100 120">
+          <path
+            fill="url(#ruby)"
+            stroke="#ff445e"
+            d="M50 4 C45 20 10 45 10 73 A40 40 0 0 0 90 73 C90 45 55 20 50 4Z"
+          />
+          <path fill="#fff5" d="M20 68Q14 60 44 28Q27 54 26 64Q25 71 20 68" />
+          <path fill="#fff" d="M21 64Q19 56 34 43Q27 54 25 62Q24 67 21 64" />
+          <circle cx="22" cy="71" r="2.3" fill="white" />
+        </symbol>
+      </defs>
+    </svg>
+    <main>
+      <header class="row spread">
+        <div class="row">
+          <svg aria-hidden="true"><use href="#drop" /></svg>
+          <h1>BloodyClipper</h1>
+        </div>
+        <span class="status">On this device</span>
+      </header>
+      <p id="notice" role="alert" hidden></p>
+      <div class="layout">
+        <section class="panel" aria-label="Media tray">
+          <div id="empty" class="drop">
+            <div class="art">
+              <svg aria-hidden="true"><use href="#drop" /></svg>
+            </div>
+            <div>
+              <h2>Drop your files here</h2>
+              <p>Paste an image or add photos and videos.</p>
+            </div>
+            <button id="choose" class="primary">Choose files</button>
+            <small>PNG, JPEG, WebP and browser-playable video</small>
+          </div>
+          <input
+            type="file"
+            hidden
+            multiple
+            id="picker"
+            accept=".png,.jpg,.jpeg,.webp,.mp4,.m4v,.mov,.webm,.mkv"
+          />
+          <div id="preview" hidden>
+            <div id="frame"></div>
+            <label id="compare" hidden
+              >Original<input
+                id="slider"
+                aria-label="Compare left original against right result"
+                type="range"
+                min="0"
+                max="100"
+                value="50"
+              />Result</label
+            >
+            <button id="videoChoice" hidden>Show result</button>
+          </div>
+          <div id="tray" hidden>
+            <div class="bar">
+              <label class="row"><input id="all" type="checkbox" />Select all</label
+              ><span class="spacer"></span><button id="add">+ Add</button
+              ><button class="quiet" id="clear">Clear</button>
+            </div>
+            <div id="list"></div>
+          </div>
+        </section>
+        <aside class="panel controls">
+          <h2>Compression</h2>
+          <fieldset id="prefs">
+            <label class="setting"
+              >Image format<select id="format">
+                <option value="auto">Auto · Keep smaller original</option>
+                <option value="webp">WebP</option>
+                <option value="jpeg">JPEG</option>
+                <option value="png">PNG</option>
+              </select></label
+            >
+            <label class="setting" id="qlabel"
+              ><span class="row spread">Image quality <b id="qnumber">84</b></span
+              ><input id="quality" type="range" min="40" max="98" value="84"
+            /></label>
+            <div class="limits">
+              <label
+                >Per file, MB<input
+                  id="each"
+                  type="number"
+                  inputmode="decimal"
+                  min="0.001"
+                  max="256"
+                  step="any"
+                  placeholder="No cap" /></label
+              ><label
+                >Batch total, MB<input
+                  id="total"
+                  type="number"
+                  inputmode="decimal"
+                  min="0.001"
+                  max="256"
+                  step="any"
+                  placeholder="No cap"
+              /></label>
+            </div>
+            <p class="small">1 MB = 1,000,000 bytes</p>
+            <label class="row setting" style="display: flex"
+              ><input id="resize" type="checkbox" />Allow image resizing to fit</label
+            >
+            <p id="videoHelp" class="small" hidden>
+              Videos use real-time WebM recording. Keep this tab visible and review the audio before
+              sharing. Smaller originals are kept.
+            </p>
+          </fieldset>
+          <hr />
+          <div id="totals"><span id="count">Nothing selected</span><strong id="amount">0 B</strong></div>
+          <div class="meter" hidden><div id="line"></div></div>
+          <p id="feedback" role="status" aria-live="polite">Choose a batch to begin.</p>
+          <div class="stack">
+            <button class="primary" id="start" disabled>Compress</button>
+            <button id="stop" hidden>Cancel all</button>
+            <button id="download" draggable="true" hidden>Download</button>
+          </div>
+        </aside>
+      </div>
+      <p class="note">
+        The browser edition works offline. Originals stay untouched. Each new drop starts its own selection.
+        Drop up to 32 files and 256 MB in total. Drag a ready row where supported, or download it. Use the
+        Mac app for PDFs, animated GIFs and clipboard monitoring.
+      </p>
+    </main>
+    <script>
+      'use strict';
+      const $ = (id) => document.getElementById(id),
+        items = [];
+      const size = (n) =>
+        n < 1000 ? n + ' B' : n < 1e6 ? (n / 1000).toFixed(1) + ' KB' : (n / 1e6).toFixed(2) + ' MB';
+      const mb = (id) => ($(id).value === '' ? Infinity : Math.floor(Number($(id).value) * 1e6));
+      const chosen = () => items.filter((i) => i.selected);
+      const current = () =>
+        JSON.stringify(
+          ['format', 'quality', 'resize'].map((k) => (k === 'resize' ? $(k).checked : $(k).value)),
+        );
+      const available = (i) => i.result && i.recipe === current() && i.result.size <= mb('each');
+      const safeName = (name) =>
+        name
+          .replace(/[\\/<>:"|?*\u0000-\u001f]/g, '_')
+          .replace(/^\.+/, '')
+          .trim() || 'image';
+      let focus,
+        controller = null,
+        bundle = null,
+        showResult = false;
+      function note(message = '') {
+        $('notice').hidden = !message;
+        $('notice').textContent = message;
+      }
+      function create(tag, cls = '', txt = '') {
+        const elem = document.createElement(tag);
+        elem.className = cls;
+        elem.textContent = txt;
+        return elem;
+      }
+      function dispose(i) {
+        URL.revokeObjectURL(i.url);
+        if (i.output) URL.revokeObjectURL(i.output);
+      }
+      function addFiles(files) {
+        const input = [...files];
+        if (!input.length) return;
+        if (controller) {
+          note('Finish or cancel the current batch before adding more.');
+          return;
+        }
+        if (
+          items.length + input.length > 32 ||
+          [...items.map((i) => i.file), ...input].reduce((sum, f) => sum + f.size, 0) > 256e6
+        ) {
+          note('This tray holds 32 files or 256 MB. Remove items to make space.');
+          return;
+        }
+        const invalid = [],
+          valid = [];
+        for (const f of input) {
+          const video = /\.(webm|mp4|mov|m4v|mkv)$/i.test(f.name),
+            kind = /\.(png|jpe?g|webp)$/i.test(f.name);
+          if ((!video && !kind) || !f.size || (!video && f.size > 48e6)) {
+            invalid.push(f.name);
+            continue;
+          }
+          valid.push({
+            file: f,
+            video,
+            url: URL.createObjectURL(f),
+            selected: true,
+            status: '',
+            result: null,
+          });
+        }
+        for (const i of items) i.selected = false;
+        if (valid.length) {
+          items.push(...valid);
+          focus = valid[0];
+          showResult = false;
+        }
+        note(
+          invalid.length
+            ? 'Skipped ' +
+                invalid.join(', ') +
+                '. Choose a supported video or a still PNG, JPEG or WebP under 48 MB.'
+            : '',
+        );
+        render();
+      }
+      $('choose').onclick = $('add').onclick = () => $('picker').click();
+      $('picker').onchange = (e) => {
+        addFiles(e.target.files);
+        e.target.value = '';
+      };
+      addEventListener('paste', (e) => {
+        if (e.clipboardData.files.length) {
+          e.preventDefault();
+          addFiles(e.clipboardData.files);
+        }
+      });
+      addEventListener('dragover', (e) => {
+        e.preventDefault();
+        if (e.dataTransfer.types.includes('Files')) document.body.classList.add('dragging');
+      });
+      addEventListener('dragleave', (e) => {
+        if (!e.relatedTarget) document.body.classList.remove('dragging');
+      });
+      addEventListener('drop', (e) => {
+        e.preventDefault();
+        document.body.classList.remove('dragging');
+        if (!e.dataTransfer.types.includes('application/x-bloodyclipper')) addFiles(e.dataTransfer.files);
+      });
+      addEventListener('dragend', () => document.body.classList.remove('dragging'));
+      $('all').onchange = () => {
+        for (const i of items) i.selected = $('all').checked;
+        render();
+      };
+      $('clear').onclick = () => {
+        for (const i of items) dispose(i);
+        items.length = 0;
+        focus = null;
+        note();
+        render();
+        $('choose').focus();
+      };
+      $('prefs').oninput = () => {
+        note();
+        render();
+      };
+      function media(i, url) {
+        const node = create(i.video ? 'video' : 'img');
+        if (i.video) {
+          node.preload = 'metadata';
+          node.playsInline = true;
+        }
+        node.src = url;
+        node.draggable = false;
+        node.alt = '';
+        return node;
+      }
+      function slide() {
+        const x = $('slider').value;
+        $('left').style.clipPath = 'inset(0 ' + (100 - x) + '% 0 0)';
+        $('guide').style.left = x + '%';
+      }
+      function preview() {
+        const f = $('frame');
+        f.replaceChildren();
+        $('compare').hidden = $('videoChoice').hidden = true;
+        if (!focus) return;
+        const i = focus,
+          ok = available(i);
+        if (i.video) {
+          const video = media(i, ok && showResult ? i.output : i.url);
+          video.controls = true;
+          f.append(video, create('span', 'tag', ok && showResult ? 'Result' : 'Original'));
+          $('videoChoice').hidden = !ok;
+          $('videoChoice').textContent = showResult ? 'Show original' : 'Show result';
+          return;
+        }
+        if (ok) f.append(media(i, i.output));
+        const left = media(i, i.url);
+        left.id = 'left';
+        f.append(left, create('span', 'tag', 'Original'));
+        if (ok) {
+          const guide = create('div', 'guide');
+          guide.id = 'guide';
+          f.append(guide, create('span', 'tag right', 'Result'));
+          $('compare').hidden = false;
+          slide();
+        }
+      }
+      $('videoChoice').onclick = () => {
+        showResult = !showResult;
+        preview();
+      };
+      $('slider').oninput = slide;
+      function drag(e, file, url) {
+        if (!file) {
+          e.preventDefault();
+          return;
+        }
+        const dt = e.dataTransfer;
+        dt.effectAllowed = 'copy';
+        try {
+          dt.items.add(file);
+        } catch {}
+        dt.setData('DownloadURL', file.type + ':' + file.name + ':' + url);
+        dt.setData('application/x-bloodyclipper', 'file');
+      }
+      function link(file, url) {
+        const a = create('a', '', 'Save');
+        a.href = url;
+        a.download = file.name;
+        a.draggable = true;
+        a.ondragstart = (e) => drag(e, file, url);
+        a.title = 'Save or drag ' + file.name;
+        return a;
+      }
+      function freeBundle() {
+        if (bundle) {
+          URL.revokeObjectURL(bundle.url);
+          bundle = null;
+        }
+      }
+      function render() {
+        freeBundle();
+        const batch = chosen(),
+          active = !!controller,
+          count = batch.length;
+        $('empty').hidden = !!items.length;
+        $('preview').hidden = $('tray').hidden = !items.length;
+        $('all').checked = count === items.length;
+        $('all').indeterminate = count > 0 && count < items.length;
+        for (const id of ['prefs', 'all', 'add', 'clear']) $(id).disabled = active;
+        $('qlabel').hidden = $('format').value === 'png';
+        $('qnumber').textContent = $('quality').value;
+        $('videoHelp').hidden = !batch.some((i) => i.video);
+        $('list').replaceChildren();
+        preview();
+        for (const i of items) {
+          const name = safeName(i.file.name),
+            row = create('div', 'file' + (i === focus ? ' current' : ''));
+          const check = create('input');
+          check.type = 'checkbox';
+          check.checked = i.selected;
+          check.disabled = active;
+          check.setAttribute('aria-label', 'Select ' + name);
+          check.onchange = () => {
+            i.selected = check.checked;
+            render();
+            $('list').children[items.indexOf(i)].querySelector('input').focus();
+          };
+          const inspect = create('button', 'inspect'),
+            info = create('span', 'info');
+          const ready = available(i),
+            msg =
+              i.status ||
+              (ready
+                ? i.unchanged
+                  ? 'Original kept'
+                  : size(i.result.size) + ' · ' + ('' + i.result.name.split('.').pop()).toUpperCase()
+                : i.result
+                  ? 'Recompress to update'
+                  : 'Waiting');
+          info.append(
+            create('span', 'name', name),
+            create('small', i.error ? 'error' : '', size(i.file.size) + ' · ' + msg),
+          );
+          inspect.append(media(i, i.url), info);
+          inspect.title = 'Preview ' + name;
+          inspect.onclick = () => {
+            focus = i;
+            showResult = false;
+            preview();
+            for (const r of $('list').children) r.classList.toggle('current', r === row);
+          };
+          row.append(check, inspect);
+          if (ready && !i.error && !active) {
+            row.append(link(i.result, i.output));
+            inspect.draggable = true;
+            inspect.ondragstart = (e) => drag(e, i.result, i.output);
+          }
+          const pending = active && i.pending;
+          const remove = create('button', pending ? 'quiet' : 'quiet remove', pending ? 'Cancel' : '×');
+          remove.setAttribute('aria-label', (pending ? 'Cancel ' : 'Remove ') + name);
+          remove.disabled = active && !pending;
+          remove.onclick = () => {
+            if (pending) {
+              i.selected = false;
+              i.pending = false;
+              i.task?.abort();
+              i.status = 'Cancelled';
+              render();
+              return;
+            }
+            dispose(i);
+            items.splice(items.indexOf(i), 1);
+            if (i === focus) focus = items[0];
+            render();
+          };
+          row.append(remove);
+          $('list').append(row);
+        }
+        const sum = batch.reduce((v, i) => v + i.file.size, 0),
+          done = batch.filter((i) => available(i) && !i.error),
+          out = done.reduce((v, i) => v + i.result.size, 0),
+          complete = done.length === count && count > 0;
+        const total = mb('total'),
+          valid = $('total').validity.valid && $('each').validity.valid;
+        $('start').disabled = !valid || !count || active;
+        $('start').hidden = active;
+        $('stop').hidden = !active;
+        $('start').textContent = count
+          ? 'Compress ' + count + (count === 1 ? ' file' : ' files')
+          : 'Compress';
+        $('count').textContent = count ? count + ' selected' : 'Nothing selected';
+        $('amount').textContent = complete ? size(out) : size(sum);
+        const success = complete && out <= total && valid && !active;
+        $('feedback').className = success
+          ? 'ok'
+          : !valid || batch.some((i) => i.error) || (complete && out > total)
+            ? 'alert'
+            : '';
+        $('feedback').textContent = !valid
+          ? 'Enter limits from 0.001 to 256 MB.'
+          : active
+            ? 'Compressing · ' + done.length + ' of ' + count + ' ready'
+            : !count
+              ? 'Select files to begin.'
+              : batch.some((i) => i.error)
+                ? 'Check failed items or select a smaller batch.'
+                : complete
+                  ? out > total
+                    ? size(out - total) + ' over the limit. Compress again.'
+                    : (out < sum ? size(sum - out) + ' saved. ' : '') +
+                      out.toLocaleString() +
+                      ' bytes ready.'
+                  : size(sum) + ' before compression.';
+        $('line').parentElement.hidden = !valid || !Number.isFinite(total) || !count;
+        $('line').style.width = Math.min(100, (100 * (complete ? out : sum)) / total) + '%';
+        $('line').className = (complete ? out : sum) > total ? 'over' : '';
+        const down = $('download');
+        down.hidden = !success;
+        down.disabled = true;
+        if (success) {
+          const files = done.map((i) => i.result);
+          const output = count === 1 ? files[0] : zip(files);
+          if (output.size <= total) {
+            bundle = { file: output, url: URL.createObjectURL(output) };
+            down.textContent = count === 1 ? 'Download file' : 'Download ZIP · ' + size(output.size);
+            down.disabled = false;
+            down.title = 'Download or drag where supported';
+          } else {
+            down.hidden = true;
+            $('feedback').textContent += ' ZIP overhead exceeds the cap. Save files separately.';
+          }
+        }
+      }
+      $('download').onclick = () => {
+        if (bundle) link(bundle.file, bundle.url).click();
+      };
+      $('download').ondragstart = (e) => drag(e, bundle?.file, bundle?.url);
+      function budgets(batch, each, total) {
+        const sorted = [...batch].sort((a, b) => a.file.size - b.file.size),
+          map = new Map();
+        let remaining = total;
+        for (const [index, i] of sorted.entries()) {
+          const limit = Math.min(each, Math.floor(remaining / (sorted.length - index)));
+          map.set(i, limit);
+          const mayKeep =
+            i.video || $('format').value === 'auto' || i.file.type === 'image/' + $('format').value;
+          if (Number.isFinite(remaining)) remaining -= mayKeep ? Math.min(i.file.size, limit) : limit;
+        }
+        return map;
+      }
+      function check(signal) {
+        if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+      }
+      function inspectHeader(buffer) {
+        const d = new DataView(buffer);
+        const tag = (at) => String.fromCharCode(...new Uint8Array(buffer, at, 4));
+        let w = 0,
+          h = 0;
+        if (d.getUint32(0) === 0x89504e47) {
+          w = d.getUint32(16);
+          h = d.getUint32(20);
+          for (let n = 8; n + 12 <= d.byteLength; ) {
+            const t = tag(n + 4);
+            if (t === 'acTL') throw Error('Animated PNG needs a different encoder.');
+            if (t === 'IDAT') break;
+            n += 12 + d.getUint32(n);
+          }
+        } else if (tag(0) === 'RIFF' && tag(8) === 'WEBP') {
+          const kind = tag(12);
+          if (kind === 'VP8X') {
+            if (d.getUint8(20) & 2) throw Error('Animated WebP is unsupported.');
+            const read = (at) => 1 + d.getUint16(at, true) + 65536 * d.getUint8(at + 2);
+            w = read(24);
+            h = read(27);
+          } else if (kind === 'VP8L') {
+            const bits = d.getUint32(21, true);
+            w = 1 + (bits & 16383);
+            h = 1 + ((bits >>> 14) & 16383);
+          } else if (kind === 'VP8 ') {
+            w = d.getUint16(26, true) & 16383;
+            h = d.getUint16(28, true) & 16383;
+          }
+        } else if (d.getUint16(0) === 0xffd8) {
+          for (let n = 2; n + 9 < d.byteLength; ) {
+            if (d.getUint8(n) !== 255) break;
+            const marker = d.getUint8(n + 1);
+            if (marker === 255) {
+              n++;
+              continue;
+            }
+            if (marker >= 192 && marker <= 195) {
+              h = d.getUint16(n + 5);
+              w = d.getUint16(n + 7);
+              break;
+            }
+            n += 2 + d.getUint16(n + 2);
+          }
+        }
+        if (!w || !h || w * h > 24000000 || Math.max(w, h) > 16384)
+          throw Error('Use a valid still image under 24 MP.');
+      }
+      async function imageEncode(i, limit, signal) {
+        await i.file.arrayBuffer().then(inspectHeader);
+        check(signal);
+        const bitmap = await createImageBitmap(i.file),
+          canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true }),
+          format = $('format').value;
+        const type = 'image/' + (format === 'auto' ? 'webp' : format),
+          user = Number($('quality').value) / 100;
+        function encode(q) {
+          check(signal);
+          return new Promise((ok, no) =>
+            canvas.toBlob(
+              (blob) => {
+                if (blob && blob.type === type) ok(blob);
+                else no(Error('This browser cannot encode ' + type + '. Choose another format.'));
+              },
+              type,
+              q,
+            ),
+          );
+        }
+        try {
+          let ratio = 1;
+          for (let pass = 0; pass < 7; pass++) {
+            check(signal);
+            canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+            canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+            ctx.imageSmoothingQuality = 'high';
+            ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            if (format === 'jpeg' && !pass) {
+              for (let y = 0; y < canvas.height; y += 128) {
+                const rgba = ctx.getImageData(0, y, canvas.width, Math.min(128, canvas.height - y)).data;
+                for (let k = 3; k < rgba.length; k += 4)
+                  if (rgba[k] !== 255) throw Error('JPEG loses transparency. Choose WebP or PNG.');
+              }
+            }
+            let blob = await encode(user);
+            if (
+              (format === 'auto' || i.file.type === type) &&
+              i.file.size <= limit &&
+              blob.size >= i.file.size
+            )
+              return i.file;
+            if (blob.size <= limit) return blob;
+            if (type !== 'image/png') {
+              const min = 0.37;
+              blob = await encode(min);
+              if (blob.size <= limit) {
+                let low = min,
+                  high = user;
+                for (let k = 0; k < 6; k++) {
+                  const mid = (low + high) / 2,
+                    next = await encode(mid);
+                  if (next.size <= limit) {
+                    blob = next;
+                    low = mid;
+                  } else high = mid;
+                }
+                return blob;
+              }
+            }
+            if (!$('resize').checked || Math.max(canvas.width, canvas.height) < 160) break;
+            ratio *= Math.min(0.85, Math.max(0.35, Math.sqrt(limit / blob.size) * 0.94));
+          }
+          throw Error('Over budget. Allow resizing, change format or raise the limit.');
+        } finally {
+          bitmap.close();
+          canvas.width = canvas.height = 0;
+        }
+      }
+      async function movie(i, limit, signal, rateScale = 1) {
+        const v = media(i, i.url);
+        v.muted = true;
+        if (typeof v.captureStream !== 'function' || typeof MediaRecorder === 'undefined')
+          throw Error('Video export requires a browser with captureStream and MediaRecorder.');
+        const type = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus'].find((t) =>
+          MediaRecorder.isTypeSupported(t),
+        );
+        if (!type) throw Error('This browser cannot encode WebM.');
+        function once(name) {
+          return new Promise((ok, no) => {
+            const fail = () => no(Error('Unsupported or damaged video.'));
+            v.addEventListener(name, ok, { once: true });
+            v.addEventListener('error', fail, { once: true });
+            signal.addEventListener('abort', () => no(new DOMException('Cancelled', 'AbortError')), {
+              once: true,
+            });
+          });
+        }
+        let stream, recorder;
+        try {
+          const loaded = once('loadeddata');
+          v.preload = 'auto';
+          v.load();
+          await loaded;
+          if (
+            !Number.isFinite(v.duration) ||
+            v.duration <= 0 ||
+            v.duration > 600 ||
+            !v.videoWidth ||
+            v.videoWidth * v.videoHeight > 8294400
+          )
+            throw Error('Choose a playable clip under 10 minutes and up to 4K.');
+          const videoRate = Math.floor(
+            Math.min(4e6, (Math.min(limit, i.file.size) * 7) / v.duration - 128000) * rateScale,
+          );
+          if (videoRate < 90000) {
+            if (i.file.size <= limit) return i.file;
+            throw Error('Video budget is too small. Raise the limit.');
+          }
+          check(signal);
+          stream = v.captureStream();
+          const audioTracks = stream.getAudioTracks().length;
+          if (stream.getVideoTracks().length !== 1 || audioTracks > 1)
+            throw Error('Unsupported video or audio tracks.');
+          const parts = [];
+          let length = 0;
+          recorder = new MediaRecorder(stream, {
+            mimeType: type,
+            videoBitsPerSecond: videoRate,
+            audioBitsPerSecond: 96000,
+          });
+          const recording = await new Promise((resolve, reject) => {
+            const stop = () => {
+              if (recorder.state !== 'inactive') recorder.stop();
+            };
+            const fail = (message) => {
+              stop();
+              reject(Error(message));
+            };
+            const timeout = setTimeout(() => fail('Video playback timed out.'), v.duration * 1500 + 10000);
+            v.onended = stop;
+            v.onerror = () => fail('Video playback failed.');
+            recorder.ondataavailable = (e) => {
+              parts.push(e.data);
+              length += e.data.size;
+              if (length > 256e6) fail('Output is too large.');
+            };
+            recorder.onerror = () => fail('Video recording failed.');
+            recorder.onstop = () => {
+              clearTimeout(timeout);
+              resolve(new Blob(parts, { type: 'video/webm' }));
+            };
+            signal.addEventListener(
+              'abort',
+              () => {
+                stop();
+                reject(new DOMException('Cancelled', 'AbortError'));
+              },
+              { once: true },
+            );
+            v.ontimeupdate = () => {
+              const label = $('list').children[items.indexOf(i)]?.querySelector('small');
+              if (label)
+                label.textContent =
+                  'Encoding WebM · ' + Math.min(99, Math.floor((100 * v.currentTime) / v.duration)) + '%';
+            };
+            recorder.start(500);
+            v.play().catch(() => fail('Allow playback or use the desktop app.'));
+          });
+          check(signal);
+          if (!v.ended || !recording.size) throw Error('Incomplete capture. Original kept.');
+          if (recording.size >= i.file.size && i.file.size <= limit) return i.file;
+          if (recording.size > limit && rateScale === 1) {
+            i.status = 'Retrying WebM at a lower bitrate…';
+            render();
+            return movie(i, limit, signal, (0.72 * limit) / recording.size);
+          }
+          if (recording.size > limit)
+            throw Error('WebM still exceeds the limit. Raise the cap or trim your clip.');
+          const url = URL.createObjectURL(recording),
+            probe = media(i, url);
+          try {
+            await new Promise((ok, no) => {
+              probe.onloadeddata = ok;
+              probe.onerror = () => no(Error('WebM validation failed.'));
+              probe.preload = 'auto';
+              probe.load();
+            });
+            const tracks = probe.captureStream();
+            const valid =
+              probe.videoWidth === v.videoWidth &&
+              probe.videoHeight === v.videoHeight &&
+              tracks.getAudioTracks().length === audioTracks;
+            tracks.getTracks().forEach((t) => t.stop());
+            if (!valid) throw Error('Output dimensions or audio changed. Original kept.');
+          } finally {
+            URL.revokeObjectURL(url);
+            probe.removeAttribute('src');
+            probe.load();
+          }
+          return recording;
+        } finally {
+          v.onended = v.onerror = v.ontimeupdate = null;
+          v.pause();
+          stream?.getTracks().forEach((t) => t.stop());
+          v.removeAttribute('src');
+          v.load();
+        }
+      }
+      $('stop').onclick = () => controller?.abort();
+      $('start').onclick = async () => {
+        if (controller || !$('each').reportValidity() || !$('total').reportValidity()) return;
+        const batch = chosen();
+        if (!batch.length) return;
+        const limits = budgets(batch, mb('each'), mb('total')),
+          cfg = current();
+        controller = new AbortController();
+        const signal = controller.signal;
+        note();
+        for (const i of batch) {
+          if (i.output) URL.revokeObjectURL(i.output);
+          i.output = i.result = null;
+          i.pending = true;
+          i.status = 'Queued';
+          i.error = false;
+        }
+        try {
+          for (const i of batch) {
+            check(signal);
+            if (!i.pending) continue;
+            i.task = new AbortController();
+            const cancel = () => i.task.abort();
+            signal.addEventListener('abort', cancel, { once: true });
+            i.status = i.video ? 'Encoding WebM in real time…' : 'Compressing…';
+            render();
+            try {
+              const result = await (i.video ? movie : imageEncode)(i, limits.get(i), i.task.signal);
+              check(i.task.signal);
+              if (!result.size || result.size > limits.get(i))
+                throw Error('Could not fit the requested limit.');
+              const ext = {
+                'image/jpeg': 'jpg',
+                'image/webp': 'webp',
+                'image/png': 'png',
+                'video/webm': 'webm',
+              }[result.type];
+              i.unchanged = result === i.file;
+              const base = safeName(i.file.name),
+                name = i.unchanged ? base : base.replace(/\.[^.]+$/, '') + '.small.' + ext;
+              const file = new File([result], name, { type: result.type });
+              i.crc = await checksum(file, i.task.signal);
+              check(i.task.signal);
+              i.result = file;
+              i.output = URL.createObjectURL(file);
+              i.recipe = cfg;
+              i.status = '';
+            } catch (e) {
+              if (signal.aborted) throw e;
+              if (!i.task.signal.aborted) {
+                i.error = true;
+                i.status = e.message;
+              }
+            } finally {
+              signal.removeEventListener('abort', cancel);
+              i.pending = false;
+              i.task = null;
+            }
+          }
+        } catch (e) {
+          for (const i of batch) if (!i.result && !i.error) i.status = 'Cancelled';
+          note('Cancelled. Finished files are still available.');
+        } finally {
+          for (const i of batch) i.pending = false;
+          controller = null;
+          render();
+        }
+      };
+      // Store already compressed files with a standard ZIP directory. Keep payloads
+      // as Blob parts so one download doesn't copy the entire batch onto the heap.
+      const crcTable = Array.from({ length: 256 }, (_, v) => {
+        for (let k = 0; k < 8; k++) v = v & 1 ? (v >>> 1) ^ 0xedb88320 : v >>> 1;
+        return v >>> 0;
+      });
+      async function checksum(file, signal) {
+        let crc = -1;
+        for (let p = 0; p < file.size; p += 1024 * 1024) {
+          check(signal);
+          const part = new Uint8Array(await file.slice(p, p + 1024 * 1024).arrayBuffer());
+          for (const v of part) crc = (crc >>> 8) ^ crcTable[(crc ^ v) & 255];
+        }
+        return (crc ^ -1) >>> 0;
+      }
+      function zip(files) {
+        const names = new Set(),
+          body = [],
+          dir = [];
+        let offset = 0,
+          length = 0;
+        const add = (view, n, val) => view.setUint16(n, val, true),
+          put = (view, n, val) => view.setUint32(n, val, true);
+        for (const file of files) {
+          let label = file.name,
+            serial = 1;
+          while (names.has(label.toLowerCase())) label = ++serial + '-' + file.name;
+          names.add(label.toLowerCase());
+          const name = new TextEncoder().encode(label),
+            crc = items.find((i) => i.result === file).crc;
+          const fields = new DataView(new ArrayBuffer(26));
+          add(fields, 0, 20);
+          add(fields, 2, 2048);
+          add(fields, 8, 33);
+          put(fields, 10, crc);
+          put(fields, 14, file.size);
+          put(fields, 18, file.size);
+          add(fields, 22, name.length);
+          const head = new Uint8Array(30),
+            central = new Uint8Array(46);
+          head.set([80, 75, 3, 4]);
+          head.set(new Uint8Array(fields.buffer), 4);
+          central.set([80, 75, 1, 2, 20, 0]);
+          central.set(new Uint8Array(fields.buffer), 6);
+          put(new DataView(central.buffer), 42, offset);
+          body.push(head, name, file);
+          dir.push(central, name);
+          offset += head.length + name.length + file.size;
+          length += central.length + name.length;
+        }
+        const end = new DataView(new ArrayBuffer(22));
+        put(end, 0, 0x06054b50);
+        add(end, 8, files.length);
+        add(end, 10, files.length);
+        put(end, 12, length);
+        put(end, 16, offset);
+        return new File([...body, ...dir, end.buffer], 'BloodyClipper.zip', { type: 'application/zip' });
+      }
+      render();
+    </script>
+  </body>
+</html>
