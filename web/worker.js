@@ -2,7 +2,7 @@
 // blob URLs, custom URLs, uploads, or other pages served on the same origin.
 const base = self.registration.scope;
 const prefix = 'rustyclipper-' + base + '-';
-const version = prefix + '12';
+const version = prefix + '13';
 const assets = ['index.html', 'icon-192.png', 'icon-512.png', 'app.webmanifest']
   .map((file) => new URL(file, base).href);
 

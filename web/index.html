@@ -1183,9 +1183,22 @@
         }
         if (!w || !h || w * h > 24000000 || Math.max(w, h) > 16384)
           throw Error('Use a valid still image under 24 MP.');
+        return w * h;
+      }
+      async function imagePixels(i) {
+        return (i.pixels ??= await i.file.arrayBuffer().then(inspectHeader));
+      }
+      async function smallStill(i) {
+        if (!i?.pending || i.video || i.file.size > 4e6) return false;
+        try {
+          return (await imagePixels(i)) <= 4e6;
+        } catch {
+          // The regular encoder reports malformed inputs against their own row.
+          return false;
+        }
       }
       async function imageEncode(i, limit, signal) {
-        await i.file.arrayBuffer().then(inspectHeader);
+        await imagePixels(i);
         check(signal);
         const bitmap = await createImageBitmap(i.file),
           canvas = document.createElement('canvas');
@@ -1456,47 +1469,65 @@
           i.status = 'Queued';
           i.error = false;
         }
-        try {
-          for (const i of batch) {
-            check(signal);
-            if (!i.pending) continue;
-            i.task = new AbortController();
-            const cancel = () => i.task.abort();
-            signal.addEventListener('abort', cancel, { once: true });
-            i.status = i.video ? 'Encoding WebM in real time…' : 'Compressing…';
-            render();
-            try {
-              const result = await (i.video ? movie : imageEncode)(i, limits.get(i), i.task.signal);
-              check(i.task.signal);
-              if (!result.size || result.size > limits.get(i))
-                throw Error('Could not fit the requested limit.');
-              const ext = {
-                'image/jpeg': 'jpg',
-                'image/webp': 'webp',
-                'image/png': 'png',
-                'video/webm': 'webm',
-              }[result.type];
-              i.unchanged = result === i.file;
-              const base = safeName(i.file.name),
-                name = i.unchanged ? base : base.replace(/\.[^.]+$/, '') + '.small.' + ext;
-              const file = new File([result], name, { type: result.type });
-              i.crc = await checksum(file, i.task.signal);
-              check(i.task.signal);
-              i.result = file;
-              i.output = URL.createObjectURL(file);
-              i.recipe = cfg;
-              i.status = '';
-            } catch (e) {
-              if (signal.aborted) throw e;
-              if (!i.task.signal.aborted) {
-                i.error = true;
-                i.status = e.message;
-              }
-            } finally {
-              signal.removeEventListener('abort', cancel);
-              i.pending = false;
-              i.task = null;
+        async function compress(i, group) {
+          i.task = new AbortController();
+          const cancel = () => i.task.abort();
+          signal.addEventListener('abort', cancel, { once: true });
+          i.status = i.video ? 'Encoding WebM in real time…' : 'Compressing…';
+          try {
+            const result = await (i.video ? movie : imageEncode)(i, limits.get(i), i.task.signal);
+            check(i.task.signal);
+            if (!result.size || result.size > limits.get(i))
+              throw Error('Could not fit the requested limit.');
+            const ext = {
+              'image/jpeg': 'jpg',
+              'image/webp': 'webp',
+              'image/png': 'png',
+              'video/webm': 'webm',
+            }[result.type];
+            i.unchanged = result === i.file;
+            const base = safeName(i.file.name),
+              name = i.unchanged ? base : base.replace(/\.[^.]+$/, '') + '.small.' + ext;
+            const file = new File([result], name, { type: result.type });
+            i.crc = await checksum(file, i.task.signal);
+            check(i.task.signal);
+            i.result = file;
+            i.output = URL.createObjectURL(file);
+            i.recipe = cfg;
+            i.status = '';
+          } catch (e) {
+            if (signal.aborted) return;
+            if (!i.task.signal.aborted) {
+              i.error = true;
+              i.status = e.message;
             }
+          } finally {
+            signal.removeEventListener('abort', cancel);
+            i.pending = false;
+            i.task = null;
+            // Do not leave a completed row cancellable while its partner runs.
+            if (!signal.aborted && group.some((other) => other.task)) render();
+          }
+        }
+        // Overlap at most two small stills. Keep large decodes, videos and
+        // low-memory devices serial. The ZIP still follows selection order.
+        const pair = navigator.hardwareConcurrency >= 4 && !(navigator.deviceMemory < 4);
+        render();
+        try {
+          for (let index = 0; index < batch.length; index++) {
+            const first = batch[index], second = batch[index + 1];
+            if (!first.pending) continue;
+            const group = [first];
+            if (pair && second && (await smallStill(first)) && (await smallStill(second))) {
+              group.push(second);
+              index++;
+            }
+            check(signal);
+            const jobs = group.filter((i) => i.pending).map((i) => compress(i, group));
+            render();
+            // Drain both encoders before enabling controls after Cancel all.
+            await Promise.all(jobs);
+            check(signal);
           }
         } catch (e) {
           for (const i of batch) if (!i.result && !i.error) i.status = 'Cancelled';

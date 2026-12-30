@@ -162,6 +162,7 @@ fn folded(data: &mut [u8], stride: usize, [cx, cy]: [f32; 2], size: f32, stretch
         );
         rgba
     });
+    let page = page.as_chunks::<4>().0;
     let h = size * (1. + stretch.clamp(-0.36, 0.06));
     let w = size * (1. - stretch * 0.16);
     let half = (0.068 + stretch * 0.14).max(0.024);
@@ -179,7 +180,7 @@ fn folded(data: &mut [u8], stride: usize, [cx, cy]: [f32; 2], size: f32, stretch
         };
         let sy = ((0.52 + src) * 256. - 0.5).clamp(0., 254.99);
         let fy = sy.fract();
-        let row = sy as usize * 1024;
+        let row = sy as usize * 256;
         for x in x0..x1 {
             let u = (x as f32 + 0.5 - cx) / w + 0.5 + lean * v;
             if !(0.0..1.).contains(&u) {
@@ -187,17 +188,22 @@ fn folded(data: &mut [u8], stride: usize, [cx, cy]: [f32; 2], size: f32, stretch
             }
             let sx = (u * 256. - 0.5).clamp(0., 254.99);
             let fx = sx.fract();
-            let offset = row + sx as usize * 4;
-            let sample = |k: usize| {
-                let at = |i| page[offset + i + k] as f32;
-                let top = at(0) + fx * (at(4) - at(0));
-                let bot = at(1024) + fx * (at(1028) - at(1024));
+            // Fetch each RGBA texel once. Common transparent margins need
+            // no interpolation, and partially covered edges keep all four taps.
+            let offset = row + sx as usize;
+            let [a, b] = [page[offset], page[offset + 1]];
+            let [c, d] = [page[offset + 256], page[offset + 257]];
+            if a[3] | b[3] | c[3] | d[3] == 0 {
+                continue;
+            }
+            let rgba: [u8; 4] = std::array::from_fn(|i| {
+                let top = a[i] as f32 + fx * (b[i] as f32 - a[i] as f32);
+                let bot = c[i] as f32 + fx * (d[i] as f32 - c[i] as f32);
                 (top + fy * (bot - top)) as u8
-            };
-            let a = sample(3);
-            if a != 0 {
+            });
+            if rgba[3] != 0 {
                 let i = (y * stride + x) * 4;
-                data[i..i + 4].copy_from_slice(&[sample(0), sample(1), sample(2), a]);
+                data[i..i + 4].copy_from_slice(&rgba);
             }
         }
     }

@@ -212,9 +212,25 @@ fn pool(data: &mut [u8], x: f32, age: f32, squash: f32, rise: f32) {
     let rings = [(26., 0.56 * calm), (44., 0.22 * calm), echo(0.), echo(0.14)];
     let shadow = 0.26 - 0.015 * rise + 0.35 * squash;
     let scale = SCALE as f32;
+    // The normalized radial gradient is at least 1/ASPECT. Beyond
+    // this bound even the outermost wave has zero antialias coverage.
+    let radius = rings
+        .iter()
+        .filter(|(_, opacity)| *opacity > 0.)
+        .map(|(radius, _)| *radius)
+        .fold(17. + 8. * squash, f32::max)
+        + 1.45 * ASPECT / scale;
+    let x0 = ((x - radius) * scale).max(0.) as usize;
+    let x1 = STRIDE.min(((x + radius) * scale).ceil() as usize);
+    let pixels = data.as_chunks_mut::<4>().0;
     for row in (FLOOR as usize - 12) * SCALE..HEIGHT * SCALE {
         let dy = ((row as f32 + 0.5) / scale - FLOOR) * ASPECT;
-        for col in 0..STRIDE {
+        let line = &mut pixels[row * STRIDE..(row + 1) * STRIDE];
+        line.fill([230, 101, 23, 0]);
+        if dy.abs() > radius {
+            continue;
+        }
+        for (col, pixel) in line.iter_mut().enumerate().take(x1).skip(x0) {
             let dx = (col as f32 + 0.5) / scale - x;
             let r = (dx * dx + dy * dy).sqrt();
             let inv_grad = r / (dx * dx + dy * dy * ASPECT * ASPECT).sqrt().max(0.01);
@@ -223,8 +239,7 @@ fn pool(data: &mut [u8], x: f32, age: f32, squash: f32, rise: f32) {
                 let distance = (r - radius).abs() * inv_grad;
                 alpha = alpha.max(opacity * (1.45 - distance * scale).clamp(0., 1.));
             }
-            let i = (row * STRIDE + col) * 4;
-            data[i..i + 4].copy_from_slice(&[230, 101, 23, (255. * alpha) as u8]);
+            pixel[3] = (255. * alpha) as u8;
         }
     }
 }
