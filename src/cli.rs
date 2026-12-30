@@ -84,7 +84,6 @@ fn run(options: &Options) -> Result<Outcome, String> {
         })?;
     }
 
-    let cancel = Cancellation::default();
     let mut rows = Vec::with_capacity(options.files.len());
     for (id, input) in options.files.iter().enumerate() {
         let mut row = Row {
@@ -104,7 +103,10 @@ fn run(options: &Options) -> Result<Outcome, String> {
             match Source::capture(Input::Drop(input.clone()), id as u64 + 1) {
                 Ok(source) => {
                     row.source = Some(source);
-                    attempt(&mut row, &cancel);
+                    // Uncapped writes must publish in argument order, even with duplicate names.
+                    if options.recipe.batch_limits.total == 0 {
+                        attempt(&mut row);
+                    }
                 }
                 Err(error) => row.error = Some(error.into()),
             }
@@ -116,7 +118,7 @@ fn run(options: &Options) -> Result<Outcome, String> {
     // fit leaves the rest unpublished. Files already written stay written.
     let mut failure = None;
     if options.recipe.batch_limits.total != 0 {
-        failure = settle(&mut rows, &cancel).err();
+        failure = settle(&mut rows).err();
     } else {
         for row in &mut rows {
             row.published = row.output.is_some();
@@ -149,11 +151,13 @@ impl Row {
     }
 }
 
-fn attempt(row: &mut Row, cancel: &Cancellation) {
+fn attempt(row: &mut Row) {
     let Some(source) = row.source.as_ref() else {
         return;
     };
-    match job::run(source, cancel, &row.recipe).and_then(|p| p.commit().map(|(o, _)| o)) {
+    // The child-process slot belongs to this attempt, never to a sibling.
+    let cancel = Cancellation::default();
+    match job::run(source, &cancel, &row.recipe).and_then(|p| p.commit().map(|(o, _)| o)) {
         Ok(output) => {
             row.output = Some(output);
             row.error = None;
@@ -165,9 +169,47 @@ fn attempt(row: &mut Row, cancel: &Cancellation) {
     }
 }
 
+// A total budget keeps every attempt in private staging. Only settle() can
+// publish, after all workers join and the original ordered checks pass.
+fn staged_attempts(rows: &mut [Row]) {
+    let pending = rows
+        .iter_mut()
+        .filter(|r| r.source.is_some() && r.output.is_none());
+    #[cfg(feature = "parallel-batch")]
+    if std::thread::available_parallelism().is_ok_and(|n| n.get() > 1) {
+        let (small, main): (Vec<_>, Vec<_>) = pending.partition(|row| {
+            row.before <= 12 * 1024 * 1024
+                && matches!(
+                    job::extension(&row.input).as_str(),
+                    "png" | "jpg" | "jpeg" | "webp"
+                )
+        });
+        // One ordinary lane and at most one extra lane for small stills.
+        // Never overlap two video, document or large image workers.
+        let overlap = !small.is_empty() && small.len() + main.len() > 1;
+        let small = std::sync::Mutex::new(small.into_iter());
+        let drain = || loop {
+            let next = small.lock().unwrap().next();
+            let Some(row) = next else { break };
+            attempt(row);
+        };
+        std::thread::scope(|scope| {
+            if overlap {
+                // The caller drains any remaining jobs, including on spawn failure.
+                let _ = std::thread::Builder::new().spawn_scoped(scope, drain);
+            }
+            main.into_iter().for_each(attempt);
+            drain();
+        });
+        return;
+    }
+    pending.for_each(attempt);
+}
+
 // Mirrors Queue::settle: level the group, re-encode whatever is over its share,
 // then publish only once the whole group fits.
-fn settle(rows: &mut [Row], cancel: &Cancellation) -> Result<(), String> {
+fn settle(rows: &mut [Row]) -> Result<(), String> {
+    staged_attempts(rows);
     let limits = rows[0].recipe.batch_limits.clone();
     for _ in 0..3 {
         let sizes: Vec<_> = rows
@@ -186,13 +228,14 @@ fn settle(rows: &mut [Row], cancel: &Cancellation) -> Result<(), String> {
         for (row, cap) in rows.iter_mut().zip(caps) {
             if row.output.as_ref().is_some_and(|o| o.after > cap) {
                 row.recipe.target = cap;
-                attempt(row, cancel);
+                row.output = None;
                 jobs += 1;
             }
         }
         if jobs == 0 {
             break;
         }
+        staged_attempts(rows);
     }
     check(rows)?;
     for Row {

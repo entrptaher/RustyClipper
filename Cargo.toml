@@ -6,6 +6,7 @@ rust-version = "1.99"
 publish = false
 
 [features]
+parallel-batch = []
 tooling = ["rune/tooling", "rune/cpu-boot", "rune/png"]
 
 [dependencies]
