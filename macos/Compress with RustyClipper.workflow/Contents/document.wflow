@@ -46,7 +46,7 @@
 				<key>ActionParameters</key>
 				<dict>
 					<key>COMMAND_STRING</key>
-					<string>/usr/bin/open -b app.bloodyclipper "$@"</string>
+					<string>/usr/bin/open -b app.rustyclipper "$@"</string>
 					<key>CheckedForUserDefaultShell</key>
 					<true/>
 					<key>inputMethod</key>

@@ -1,4 +1,6 @@
-# BloodyClipper competitive review
+# RustyClipper competitive review, build 3
+
+Historical notes. See the [build 12 comparison](comparison.md) for current behavior.
 
 **29 December 2026 · macOS build 3 · Product and engineering priorities**
 
@@ -6,11 +8,11 @@ This review describes build 3. [Build 4](../README.md) adds selection, handoff c
 
 **Build the fastest reliable way to put exactly the intended files into a draft, within the recipient’s limits.** Keep the drop as the one-gesture shortcut. Let people review the set, the total size and the tradeoffs before they use it.
 
-BloodyClipper already combines collection, compression and file delivery in a small Mac app. [Pouch](https://apps.apple.com/us/app/pouch-drag-drop-shelf/id6818646514?mt=12) offers a playful shelf and mixed-media reduction for free. [Clop](https://lowtechguys.com/clop/) can send optimized files straight to [Dropover](https://dropoverapp.com/tips). [GetCompress](https://getcompress.com/features/) already documents drag in, compress and drag out. A distinctive drop can help people remember us. Reliable attachment preparation would give them a reason to switch.
+RustyClipper already combines collection, compression and file delivery in a small Mac app. [Pouch](https://apps.apple.com/us/app/pouch-drag-drop-shelf/id6818646514?mt=12) offers a playful shelf and mixed-media reduction for free. [Clop](https://lowtechguys.com/clop/) can send optimized files straight to [Dropover](https://dropoverapp.com/tips). [GetCompress](https://getcompress.com/features/) already documents drag in, compress and drag out. A distinctive drop can help people remember us. Reliable attachment preparation would give them a reason to switch.
 
 ## What the evidence supports
 
-I reviewed [the running product’s source](../src/main.rs), the local signed bundle, existing test artifacts and public product documentation. The [original six-app research](competitor-features.md) covers more individual settings. Competitor features below are documented claims, sometimes paid or platform-specific. I did not install or run competitors, send files to chats, or benchmark competitors against BloodyClipper. Missing documentation is inconclusive.
+I reviewed [the running product’s source](../src/main.rs), the local signed bundle, existing test artifacts and public product documentation. The [original six-app research](competitor-features.md) covers more individual settings. Competitor features below are documented claims, sometimes paid or platform-specific. I did not install or run competitors, send files to chats, or benchmark competitors against RustyClipper. Missing documentation is inconclusive.
 
 | Question | Current evidence | Judgment |
 |---|---|---|
@@ -22,7 +24,7 @@ I reviewed [the running product’s source](../src/main.rs), the local signed bu
 
 ## Who sets the bar
 
-| Product | What a user gets | What BloodyClipper should learn |
+| Product | What a user gets | What RustyClipper should learn |
 |---|---|---|
 | [Pouch](https://apps.apple.com/us/app/pouch-drag-drop-shelf/id6818646514?mt=12) | Free Mac shelf with clipboard history, multi-select, Quick Look, locks, stacks, and reduction for pictures, video, sound and PDFs. It can remove unlocked items after drag-out. | Closest shelf competitor. Let users finish a batch and prevent accidental reuse in another conversation. Its playful visual identity also competes with ours. |
 | [Clop](https://lowtechguys.com/clop/) · [changelog](https://files.lowtechguys.com/clop/changelog.html) | Clipboard automation, pipelines and original-based retries for image, video, PDF and audio size caps. The compact list supports dragging a selection. The changelog documents a fix for only the first file arriving. | Closest automation rival. Test how many files the receiver actually gets. Beat Clop alone and paired with Dropover on time to a correct draft. |
@@ -37,7 +39,7 @@ I reviewed [the running product’s source](../src/main.rs), the local signed bu
 | [ByteTrim](https://github.com/Enderman9990/bytetrim) · [Squishr](https://twoplus11.com/squishr/) | Video target-size workflows with measured output and retries. ByteTrim documents a short preview and explicit failure when the limit cannot be reached. | Show the likely quality cost before a long export. Never label an oversize output as fitting. |
 | [Msty Handy](https://docs.msty.ai/handy/how-to/photo-batch-under-email-limit) · [SizeCap](https://sizecap.com/) | A single total budget for a set of photos. Handy describes allocating more bytes to faces or text and checking small print. SizeCap works locally in the browser. | Combined limits already exist for photos. The opportunity to validate is a mixed set, in a floating tray, with per-file constraints and direct delivery. |
 
-Free products cover much of the basic workflow. [Clop](https://lowtechguys.com/clop/) lists €15 lifetime and [Dropover](https://dropoverapp.com/) lists US$7.99 for Pro. A paid BloodyClipper needs to save a repeated round of failed uploads, manual conversions or attachment checking. Validate willingness to pay after users have experienced that benefit. Prices are snapshots.
+Free products cover much of the basic workflow. [Clop](https://lowtechguys.com/clop/) lists €15 lifetime and [Dropover](https://dropoverapp.com/) lists US$7.99 for Pro. A paid RustyClipper needs to save a repeated round of failed uploads, manual conversions or attachment checking. Validate willingness to pay after users have experienced that benefit. Prices are snapshots.
 
 ## An upload that looks successful but still fails
 
@@ -85,7 +87,7 @@ Measure the **percentage of tasks that put exactly the intended, readable attach
 
 | Comparison | Protocol | Proposed release criterion |
 |---|---|---|
-| Real handoff | Compare BloodyClipper, Pouch, GetCompress, Dinky and Clop with Dropover. Rotate order across users. Stage four items, select two, add another copy mid-drag, cancel, retry, switch chats. Cover Finder, a local browser drop target, native Mail and authorized chat drafts. | Zero unintended attachments, missing intended files, paths pasted as text or overwritten newer clipboard items in the regression suite. Show unsupported targets plainly. |
+| Real handoff | Compare RustyClipper, Pouch, GetCompress, Dinky and Clop with Dropover. Rotate order across users. Stage four items, select two, add another copy mid-drag, cancel, retry, switch chats. Cover Finder, a local browser drop target, native Mail and authorized chat drafts. | Zero unintended attachments, missing intended files, paths pasted as text or overwritten newer clipboard items in the regression suite. Show unsupported targets plainly. |
 | Limit compliance | Test per-file and total limits, mixed formats, already-small inputs, impossible limits, duplicate names and outputs within 3% of the cap. Compare per-file behavior with Clop, Compresto and BatchOptimize, and total photo limits with Handy or SizeCap. | Zero false “fits” reports. Publish the share of feasible batches completed, including refusals, and the number of retries. |
 | Size and fidelity | Use at least 100 varied assets, including fine UI text, photographs, scans, transparent images, phone clips, screen recordings and PDFs with links. Compare at matched visual quality and again at matched bytes. Verify PNG samples, legibility, PDF text and links, video sync and track preservation. Include blinded human checks. | Show median and worst cases by input class. No superiority claim from preset names or synthetic examples. Count unchanged, failed and unsupported files. |
 | Speed and cost | Same Mac and power state, pinned builds, cold and warm runs. Measure elapsed time to a correct draft, user actions, p50/p95 time to ready, peak memory, closed-panel memory, energy, installed footprint and animation under load. | Meet the existing 15 MB, 30 MB idle and 500 ms screenshot goals or document misses. Claim a workflow win only after beating the best tested rival on median time without lowering success or quality. |

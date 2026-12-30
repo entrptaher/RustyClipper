@@ -18,8 +18,8 @@ guard lstat(installed, &a) == 0, lstat(staged, &b) == 0,
       a.st_dev == b.st_dev, a.st_ino != b.st_ino,
       "\(a.st_dev):\(a.st_ino)" == args[3]
 else { refuse("The installation changed or isn't on the staging volume.") }
-guard NSRunningApplication.runningApplications(withBundleIdentifier: "app.bloodyclipper").isEmpty
-else { refuse("Quit BloodyClipper and let all jobs finish first.") }
+guard NSRunningApplication.runningApplications(withBundleIdentifier: "app.rustyclipper").isEmpty
+else { refuse("Quit RustyClipper and let all jobs finish first.") }
 guard renamex_np(installed, staged, UInt32(RENAME_SWAP)) == 0 else {
     refuse("The filesystem refused atomic replacement. The installed app is unchanged.")
 }

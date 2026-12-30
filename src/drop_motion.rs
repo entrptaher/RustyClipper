@@ -164,7 +164,13 @@ pub fn window_event(s: &mut State, event: &WindowEvent, tx: &mut Tx) -> bool {
     };
     match event {
         WindowEvent::PointerMoved { .. } if NSEvent::pressedMouseButtons() & 1 != 0 => {
+            let previous = grab.anchor.last;
             grab.follow();
+            if !s.expanded && s.settings.motion && !s.liquid.reduced.get() {
+                let dx = grab.anchor.last.x - previous.x;
+                let dy = grab.anchor.last.y - previous.y;
+                s.liquid.roll(dx as f32, dy as f32);
+            }
             tx.live_only();
             true
         }

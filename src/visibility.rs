@@ -21,17 +21,18 @@ pub struct Visibility {
     pub menu: Weak<Tray>,
     pub hidden: bool,
     pub over_drop: bool,
+    icon_frame: Option<u64>,
     pub exit: Option<Exit>,
     restore: Option<RestorePoint>,
 }
 
-const VISIBLE_TIP: &str = "BloodyClipper · Click to hide · Right-click for options";
-const HIDDEN_TIP: &str = "Show BloodyClipper · Right-click for options";
+const VISIBLE_TIP: &str = "RustyClipper · Click to hide · Right-click for options";
+const HIDDEN_TIP: &str = "Show RustyClipper · Right-click for options";
 
 fn menu(hidden: bool) -> Vec<TrayItem> {
     let mut items = vec![
         TrayItem::action("open", "Open Tray"),
-        TrayItem::action("drop", "Show Floating Drop"),
+        TrayItem::action("drop", "Show Floating Icon"),
     ];
     if !hidden {
         items.push(
@@ -44,12 +45,29 @@ fn menu(hidden: bool) -> Vec<TrayItem> {
         TrayItem::action("pause", "Pause or Resume Collection for 15 min"),
         TrayItem::action("cancel", "Cancel All Jobs"),
         TrayItem::Separator,
-        TrayItem::action("quit", "Quit BloodyClipper").key_equivalent("cmd+q".parse().unwrap()),
+        TrayItem::action("quit", "Quit RustyClipper").key_equivalent("cmd+q".parse().unwrap()),
     ]);
     items
 }
 
 impl Visibility {
+    // The status item is tiny. Update it at 12 Hz, then restore it once.
+    pub fn animate_icon(&mut self, time: f64, active: bool) {
+        let frame = active.then_some((time * 12.) as u64);
+        if self.icon_frame == frame {
+            return;
+        }
+        self.icon_frame = frame;
+        if let Some(bar) = self.menu.upgrade() {
+            let stretch = frame.map_or(0., |n| -0.12 * (1. - (n as f32 * 0.46).cos()));
+            let _ = bar.set_icon(TrayIcon::rgba(
+                44,
+                44,
+                crate::liquid::render(44, stretch, 0.),
+            ));
+        }
+    }
+
     pub fn stop_exit(&mut self) {
         if self
             .exit
@@ -70,9 +88,9 @@ impl Visibility {
         if let Some(bar) = self.menu.upgrade() {
             bar.set_tooltip(if hidden { HIDDEN_TIP } else { VISIBLE_TIP });
             bar.set_accessibility_label(if hidden {
-                "Show BloodyClipper"
+                "Show RustyClipper"
             } else {
-                "Hide BloodyClipper"
+                "Hide RustyClipper"
             });
             bar.set_menu(menu(hidden));
         }
@@ -194,7 +212,7 @@ impl State {
             .item(PopupItem::new("hide", "Hide to Menu Bar"))
             .item(PopupItem::new("settings", "Settings…"))
             .separator()
-            .item(PopupItem::new("quit", "Quit BloodyClipper"));
+            .item(PopupItem::new("quit", "Quit RustyClipper"));
         tx.popup_menu(menu, point, |s: &mut State, action, tx| match action {
             Some("open") => s.expand(true, tx),
             Some("hide") => s.hide(tx),
@@ -207,7 +225,7 @@ impl State {
 
 pub fn tray(app: AppHandle<State>) -> Result<Tray, rune::TrayError> {
     let icon = TrayIcon::rgba(44, 44, panel::drop_pixels(44));
-    let spec = TraySpec::new("app.bloodyclipper", "BloodyClipper", icon)
+    let spec = TraySpec::new("app.rustyclipper", "RustyClipper", icon)
         .tooltip(VISIBLE_TIP)
         .accept_file_drops(true)
         .menu(menu(false));

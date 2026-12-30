@@ -6,7 +6,7 @@ fn run(bytes: &[u8]) -> Output {
 }
 
 fn invoke(mode: &str, bytes: &[u8]) -> Output {
-    let mut process = Command::new(env!("CARGO_BIN_EXE_bloodyclipper"))
+    let mut process = Command::new(env!("CARGO_BIN_EXE_rustyclipper"))
         .arg(mode)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

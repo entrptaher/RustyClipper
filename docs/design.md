@@ -1,18 +1,18 @@
-# BloodyClipper: design document
+# RustyClipper: design document
 
 Version 4.4, 2026-12-29. Draft for review. See the [current Mac build and offline browser edition](../README.md) for implemented behavior. Proposed engines, size goals and platform plans below are design history.
 
-**Start here.** [Try the floating drop and multi-item tray](../README.md#try-it). Drag the drop to attach a checked set that passes its destination limits. Hold Option to move it. Turn off Auto-compress to stage a batch. Section 9 records the earlier single-item experiment.
+**Start here.** [Try the floating icon and multi-item tray](../README.md#try-it). Drag the icon to attach a checked set that passes its destination limits. Hold Option to move it. Turn off Auto-compress to stage a batch. Section 9 records the earlier single-item experiment.
 
 We do **not** write encoders. We build our own app and engine around the best existing open-source encoders. All of them have a permissive licence, such as MIT, BSD or Apache-2.0. None is GPL or paid.
 
-Companion file: [competitor-features.md](competitor-features.md) lists every feature of the six competitors.
+See the [platform plan](platforms.md) for current scope. The [original feature inventory](competitor-features.md) covers six competitors.
 
 ---
 
 ## 1. Summary
 
-**BloodyClipper is one engine and many thin apps.** The engine links the best open-source encoders into one binary. It decides which encoder and which setting give the smallest file at the necessary quality.
+**RustyClipper is one engine and many thin apps.** The engine links the best open-source encoders into one binary. It decides which encoder and which setting give the smallest file at the necessary quality.
 
 | Goal | How we get it |
 |---|---|
@@ -84,7 +84,7 @@ Two more apps are important, because their code is under the MIT licence. We can
 
 ## 4. Targets
 
-| Metric | Competitors | BloodyClipper target |
+| Metric | Competitors | RustyClipper target |
 |---|---|---|
 | Mac app, installed | Froshiki 8.9 (vendor), SqueezeBar 11, Dinky 16, Clop 159, Smol 403 MB (vendor) | **≤ 15 MB** |
 | Windows and Linux app | Not measured | ≤ 18 MB |
@@ -415,7 +415,7 @@ Use a pinned revision of [Rune](https://github.com/anomalyco/rune) for this tria
 | 6 | PDF and Office files, JPEG XL, GIF | PDF text is identical on the test set |
 | 7 | Crop, trim, speed, watermark, upscale download, plugins | Each has tests |
 
-**Proof that we rival them:** after step 2, compress the same test set with each competitor and with BloodyClipper. Compare size, score and time. We publish a claim only if the numbers support it.
+**Proof that we rival them:** after step 2, compress the same test set with each competitor and with RustyClipper. Compare size, score and time. We publish a claim only if the numbers support it.
 
 **Test set:** screenshots, small text, gradients, transparency, photos, HDR, animation, screen recordings, old phone videos, scans, damaged files.
 

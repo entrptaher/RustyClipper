@@ -1,4 +1,4 @@
-// swift tests/PNGCorpus.swift target/debug/bloodyclipper
+// swift tests/PNGCorpus.swift target/debug/rustyclipper
 // Seeded, in-memory fixtures. Compare rendered RGBA8 using Core Graphics,
 // independently of the worker's Rust PNG decoder and full-depth checks.
 import CoreGraphics

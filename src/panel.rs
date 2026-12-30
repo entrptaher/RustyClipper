@@ -36,7 +36,7 @@ pub fn size(s: &State) -> (f32, f32) {
 }
 
 pub fn drop_pixels(side: usize) -> Vec<u8> {
-    crate::liquid::render(side, 0., 0., 0.)
+    crate::liquid::render(side, 0., 0.)
 }
 
 fn drop_image(s: &State, side: f32) -> El {
@@ -46,9 +46,19 @@ fn drop_image(s: &State, side: f32) -> El {
 fn payload(s: &State, ids: &[u64]) -> Result<DragItem, String> {
     let files = s.queue.check(ids, &s.settings.profile.limits)?;
     let paths = crate::handoff::snapshot(&files, s.settings.retain_hours)?;
-    Ok(paths
+    let item = paths
         .into_iter()
-        .fold(DragItem::new().files_only(), |item, path| item.file(path)))
+        .fold(DragItem::new().files_only(), |item, path| item.file(path));
+    // The cursor artwork never becomes part of the file payload.
+    Ok(
+        if let Some(icon) =
+            rune_transfer::DragImage::rgba(96, 96, &crate::liquid::render(96, -0.12, -0.05))
+        {
+            item.image(icon.size(48., 48.).hotspot(4., 4.))
+        } else {
+            item
+        },
+    )
 }
 
 pub(crate) fn begin_export(s: &mut State, tx: &mut Tx) {
@@ -104,7 +114,7 @@ fn floating(s: &State) -> El {
     let mut bead = el()
         .key("drop")
         .role("button")
-        .label(format!("Open BloodyClipper, {count} items"))
+        .label(format!("Open RustyClipper, {count} items"))
         .size(DROP_SIZE.0, DROP_SIZE.1)
         .center()
         .cursor(Cursor::Grab)
@@ -126,9 +136,9 @@ fn floating(s: &State) -> El {
                 .size(width, 24.)
                 .center()
                 .radius(12.)
-                .fill(Color::srgb(0xfff9f8))
-                .border(1.5, Color::srgb(0xa30b2b))
-                .child(text(badge).font(LABEL).color(Color::srgb(0x830b21))),
+                .fill(Color::srgb(0xfff5db))
+                .border(1.5, Color::srgb(0xa53908))
+                .child(text(badge).font(LABEL).color(Color::srgb(0x812803))),
         );
         if fits {
             bead = bead.child(glyph(CHECK, Color::WHITE).absolute(29., 37.));
@@ -149,7 +159,7 @@ fn floating(s: &State) -> El {
                 .absolute(52., 54.)
                 .radius(5.)
                 .border(2., Color::WHITE)
-                .fill(Color::srgb(0xeb163b)),
+                .fill(Color::srgb(0xf7832a)),
         );
     }
     // Siblings keep a press on the close control out of the drag recognizer.
@@ -175,15 +185,15 @@ fn floating(s: &State) -> El {
                 .cursor(Cursor::Pointer)
                 .focusable(true)
                 .role("button")
-                .label("Hide BloodyClipper to the menu bar")
+                .label("Hide RustyClipper to the menu bar")
                 .hover_scale(1.08)
                 .press_scale(0.91)
                 .child(
                     el().size(18., 18.)
                         .radius(9.)
                         .center()
-                        .fill(Color::srgb(0x372c31))
-                        .border(1.25, Color::srgb(0xfff4f5))
+                        .fill(Color::srgb(0x312c2a))
+                        .border(1.25, Color::srgb(0xfff1de))
                         .child(glyph(CLOSE, Color::WHITE).scale(0.84)),
                 )
                 .on_press(State::hide),
@@ -207,14 +217,14 @@ impl Palette {
     fn new(dark: bool) -> Self {
         let tint = |light, night| Color::srgb(if dark { night } else { light });
         Self {
-            bg: tint(0xfffcfc, 0x211e22),
-            ink: tint(0x2c161d, 0xfff7f8),
-            muted: tint(0x75636b, 0xbfb2b8),
-            accent: tint(0xbe1333, 0xff758a),
-            button: tint(0xc91336, 0xd71a3f),
-            line: tint(0xebdee0, 0x41373c),
-            soft: tint(0xffedf0, 0x3b222c),
-            hover: tint(0xf6e6e9, 0x49353d),
+            bg: tint(0xfffcf6, 0x201d1a),
+            ink: tint(0x271e18, 0xfff7ed),
+            muted: tint(0x736356, 0xcbbfb2),
+            accent: tint(0xa43c09, 0xffa761),
+            button: tint(0xbc440d, 0xc64b11),
+            line: tint(0xe9ded0, 0x494039),
+            soft: tint(0xffecd7, 0x40291c),
+            hover: tint(0xf4deca, 0x513624),
         }
     }
 }
@@ -250,6 +260,7 @@ fn button(key: impl Into<String>, title: &str, p: &Palette) -> El {
         .cursor(Cursor::Pointer)
         .radius(8.)
         .hover(p.hover)
+        .hover_group()
         .press(p.line)
         .press_scale(0.96)
 }
@@ -258,7 +269,7 @@ fn tool(key: impl Into<String>, title: &str, path: &str, p: &Palette) -> El {
     button(key, title, p)
         .size(28., 28.)
         .help(title)
-        .child(glyph(path, p.muted))
+        .child(glyph(path, p.muted).group_scale(1.14))
 }
 
 fn scale(n: usize) -> String {
@@ -282,7 +293,7 @@ fn header(s: &State, p: &Palette) -> El {
     } else if s.preview_view.is_some() {
         "Preview"
     } else {
-        "BloodyClipper"
+        "RustyClipper"
     };
     let head = row()
         .h(54.)
@@ -291,10 +302,15 @@ fn header(s: &State, p: &Palette) -> El {
         .gap(4.)
         .child(controls)
         .child(
-            button("collapse", "Collapse to drop", p)
+            button("collapse", "Collapse to floating icon", p)
                 .size(28., 30.)
-                .help("Collapse to drop")
-                .child(drop_image(s, 23.))
+                .help("Collapse to floating icon")
+                .child(drop_image(s, 25.).group_scale(1.1))
+                .on_hover_change(|s: &mut State, over, _| {
+                    if over {
+                        s.liquid.kick(0.85)
+                    }
+                })
                 .on_press(State::collapse),
         )
         .child(
@@ -507,15 +523,31 @@ fn entry(item: &Item, p: &Palette, phase: f32) -> El {
         Phase::Ready(_, pixels) => thumb.pixels(pixels),
         _ => thumb.child(glyph(icon, color)),
     };
-    if matches!(item.phase, Phase::Running(_)) {
-        let points = (0..28)
-            .map(|k| {
-                let a = phase + k as f32 * 0.17;
-                [20. + 16. * a.cos(), 20. + 16. * a.sin()]
-            })
-            .collect::<Vec<_>>();
+    if let Phase::Running(token) = &item.phase {
+        let percent = token.percent();
+        let mut shape = Shape::new();
+        for i in 0..28 {
+            let angle = std::f32::consts::TAU * i as f32 / 28. - std::f32::consts::FRAC_PI_2;
+            let (sin, cos) = angle.sin_cos();
+            let lit = if percent == 0 {
+                0.19 + 0.81 * (angle - phase).cos().max(0.).powi(3)
+            } else if i * 100 < percent as usize * 28 {
+                1.
+            } else {
+                0.16
+            };
+            shape = shape.stroke(
+                vec![
+                    [20. + 13.7 * cos, 20. + 13.7 * sin],
+                    [20. + 17.3 * cos, 20. + 17.3 * sin],
+                ],
+                1.9,
+                p.accent.alpha(lit),
+            );
+        }
         thumb = thumb.child(
-            canvas(Shape::new().stroke(points, 1.6, p.accent))
+            canvas(shape)
+                .key(format!("progress-{id}"))
                 .size(40., 40.)
                 .absolute(0., 0.),
         );
@@ -869,8 +901,10 @@ fn footer(s: &State, p: &Palette) -> El {
                     .fill(p.soft)
                     .gap(4.)
                     .cursor(Cursor::Grab)
-                    .help("Drag these files, or drag the floating drop. Option-drag moves it.")
-                    .child(glyph(GRIP, p.accent))
+                    .hover_scale(1.035)
+                    .press_scale(0.94)
+                    .help("Drag these files, or drag the floating icon. Option-drag moves it.")
+                    .child(glyph(GRIP, p.accent).group_scale(1.22))
                     .child(text(label).font(LABEL).color(p.accent))
                     .drag_out(move |s: &State| payload(s, &files).ok())
                     .on_drag_start(move |s: &mut State, _| s.exported = sent.clone())
@@ -885,7 +919,7 @@ fn footer(s: &State, p: &Palette) -> El {
                     .gap(5.)
                     .fill(p.button)
                     .hover(p.button.mix(Color::WHITE, 0.14))
-                    .child(glyph(COPY, Color::WHITE))
+                    .child(glyph(COPY, Color::WHITE).group_scale(1.12))
                     .child(text("Copy").font(LABEL).color(Color::WHITE))
                     .on_press(|s: &mut State, tx: &mut Tx| s.copy(None, None, tx)),
             );
@@ -929,7 +963,7 @@ fn recovery(s: &State, p: &Palette) -> El {
 }
 
 // A resize requested during a frame takes effect on the next one. Pin the
-// real floating drop to the physical resize anchor for BOTH viewport sizes.
+// real floating icon to the physical resize anchor for BOTH viewport sizes.
 fn compact(scene: El, s: &State, opacity: f32, scale: f32) -> El {
     scene.key("compact").w_full().h_full().child(
         floating(s)
@@ -1000,7 +1034,7 @@ fn closing(s: &State, content: El, exit: &crate::visibility::Exit, (w, h): (f32,
                 el().absolute(x - diameter / 2., y - diameter / 2.)
                     .size(diameter, diameter)
                     .radius(diameter / 2.)
-                    .fill(Color::srgb(0xea1036))
+                    .fill(Color::srgb(0xff7c27))
                     .offset(0., -47. * pull * pull)
                     .scale(1. - 0.78 * pull)
                     .opacity(fade * smooth(pull / 0.2)),
@@ -1019,6 +1053,7 @@ fn closing(s: &State, content: El, exit: &crate::visibility::Exit, (w, h): (f32,
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     s.liquid.reduced.set(cx.system_reduced_motion());
+    cx.reduced_motion(s.liquid.reduced.get() || !s.settings.motion);
     if s.visibility.hidden {
         return el().key("hidden");
     }
@@ -1082,12 +1117,31 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .child(el().h(1.).w_full().fill(p.line));
         }
         let limit = s.settings.profile.limits.combined();
-        if limit > 0 && !s.queue.items.is_empty() {
+        if s.queue.running() {
+            let width = WIDTH - 28.;
+            let mut track = el()
+                .key("batch-progress")
+                .w_full()
+                .h(3.)
+                .radius(1.5)
+                .fill(p.line)
+                .clip_rounded(1.5);
+            let slide = s.liquid.phase / std::f32::consts::TAU * 24.;
+            for i in -1..19 {
+                track = track.child(
+                    el().absolute(i as f32 * 24. + slide, 0.)
+                        .size(16., 3.)
+                        .radius(1.5)
+                        .fill(p.accent),
+                );
+            }
+            tray = tray.child(track.w(width));
+        } else if limit > 0 && !s.queue.items.is_empty() {
             let ratio = s.queue.bytes() as f32 / limit as f32;
             let fill = if ratio > 1. {
                 p.accent
             } else {
-                Color::srgb(if cx.system_dark() { 0x76d5b0 } else { 0x167654 })
+                Color::srgb(if cx.system_dark() { 0x81dac0 } else { 0x116b54 })
             };
             tray = tray.child(
                 el().w_full().h(3.).radius(1.5).fill(p.line).child(

@@ -432,7 +432,7 @@ fn native(
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|_| "Media worker unavailable. Rebuild BloodyClipper.")?;
+        .map_err(|_| "Media worker unavailable. Rebuild RustyClipper.")?;
     let stdout = child.stdout.take().unwrap();
     cancel.attach(child)?;
     let mut response = String::new();
@@ -553,6 +553,7 @@ mod tests {
         rt.frame(0.03);
         let drag = rt.take_drag_out().expect("native drag-out");
         assert!(drag.item.is_files_only());
+        assert!(drag.item.drag_image().is_some());
         assert!(drag.item.plain_text().is_none());
         assert!(!drag.item.allows_move());
         let paths = drag.item.paths();

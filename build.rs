@@ -31,10 +31,7 @@ fn main() {
         "cargo:rustc-link-search=native={}/usr/lib/swift",
         sdk.trim()
     );
-    println!(
-        "cargo:rustc-link-arg-bin=bloodyclipper={}",
-        object.display()
-    );
+    println!("cargo:rustc-link-arg-bin=rustyclipper={}", object.display());
     // Rust links with -nodefaultlibs. Swift's availability checks still need
     // the platform routines from the selected Xcode toolchain.
     let clang = Command::new("xcrun")
@@ -43,11 +40,11 @@ fn main() {
         .expect("locating the Apple compiler runtime");
     let clang = String::from_utf8(clang.stdout).unwrap();
     println!(
-        "cargo:rustc-link-arg-bin=bloodyclipper={}/lib/darwin/libclang_rt.osx.a",
+        "cargo:rustc-link-arg-bin=rustyclipper={}/lib/darwin/libclang_rt.osx.a",
         clang.trim()
     );
-    println!("cargo:rustc-link-arg-bin=bloodyclipper=-mmacosx-version-min=15.0");
-    println!("cargo:rustc-link-arg-bin=bloodyclipper=-Wl,-rpath,/usr/lib/swift");
+    println!("cargo:rustc-link-arg-bin=rustyclipper=-mmacosx-version-min=15.0");
+    println!("cargo:rustc-link-arg-bin=rustyclipper=-Wl,-rpath,/usr/lib/swift");
     let webp = PathBuf::from(
         env::var_os("WEBP_PREFIX").unwrap_or_else(|| "/opt/homebrew/opt/webp".into()),
     );

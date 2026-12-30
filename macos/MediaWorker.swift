@@ -391,7 +391,7 @@ enum Quality: String {
     ]
     guard
       let filter = QuartzFilter(properties: [
-        "FilterType": 1, "Name": "BloodyClipper",
+        "FilterType": 1, "Name": "RustyClipper",
         "FilterData": ["ColorSettings": ["ImageSettings": settings]],
       ])
     else { throw Failure("PDF image compression unavailable.") }

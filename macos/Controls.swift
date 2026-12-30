@@ -3,8 +3,8 @@ import AVKit
 import PDFKit
 import SwiftUI
 
-// BloodyClipper has one borderless window. Host AppKit's standard controls in
-// its expanded header, leaving the floating drop free of window furniture.
+// RustyClipper has one borderless window. Host AppKit's standard controls in
+// its expanded header, leaving the floating icon free of window furniture.
 @MainActor private final class WindowButtons: NSView {
     var collapse: (() -> Void)?
 
@@ -16,8 +16,8 @@ import SwiftUI
             button.target = self
             button.action = kind == .closeButton ? #selector(closeTray) : #selector(minimizeTray)
             if kind == .miniaturizeButton {
-                button.toolTip = "Minimize to floating drop  ⌘M"
-                button.setAccessibilityLabel("Minimize to floating drop")
+                button.toolTip = "Minimize to floating icon  ⌘M"
+                button.setAccessibilityLabel("Minimize to floating icon")
             }
             button.isEnabled = true
             addSubview(button)
@@ -44,7 +44,7 @@ import SwiftUI
     @objc private func minimizeTray() { collapse?() }
 }
 
-@_cdecl("bloodyclipper_window_buttons")
+@_cdecl("rustyclipper_window_buttons")
 @MainActor public func windowButtons(_ parent: UnsafeMutableRawPointer,
                                     _ collapse: @escaping @convention(c) () -> Void) {
     let view = Unmanaged<NSView>.fromOpaque(parent).takeUnretainedValue()
@@ -56,7 +56,7 @@ import SwiftUI
 private let movieKinds = ["mp4", "mov", "m4v", "webm", "mkv"]
 private let audioKinds = ["m4a", "caf", "aac", "wav", "aif", "aiff", "flac", "mp3"]
 
-@_cdecl("bloodyclipper_animated")
+@_cdecl("rustyclipper_animated")
 public func isAnimated(_ path: UnsafePointer<CChar>) -> Bool {
     let url = URL(fileURLWithPath: String(cString: path))
     guard let image = CGImageSourceCreateWithURL(url as CFURL, nil) else { return false }
@@ -244,12 +244,12 @@ private struct Comparison: View {
                     Text(String(format: "%.1f×", zoom)).monospacedDigit()
                 }
             }.controlSize(.small)
-        }.font(.callout).tint(Color(red: 0.81, green: 0.08, blue: 0.23))
+        }.font(.callout).tint(Color(red: 0.84, green: 0.32, blue: 0.09))
         .onDisappear { before.player?.pause(); after?.player?.pause() }
     }
 }
 
-@_cdecl("bloodyclipper_preview")
+@_cdecl("rustyclipper_preview")
 @MainActor public func preview(_ parent: UnsafeMutableRawPointer, _ source: UnsafePointer<CChar>,
                                _ result: UnsafePointer<CChar>?) {
     let view = Unmanaged<NSView>.fromOpaque(parent).takeUnretainedValue()

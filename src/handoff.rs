@@ -78,12 +78,13 @@ impl Source {
 }
 
 fn base() -> PathBuf {
-    std::env::temp_dir().join("app.bloodyclipper.handoffs")
+    std::env::temp_dir().join("app.rustyclipper.handoffs")
 }
 
 pub fn cleanup() {
     cleanup_expired(base());
     // Older drags still point to their original paths until they expire.
+    cleanup_expired(std::env::temp_dir().join("app.bloodyclipper.handoffs"));
     cleanup_expired(std::env::temp_dir().join("app.blooddrop.handoffs"));
 }
 

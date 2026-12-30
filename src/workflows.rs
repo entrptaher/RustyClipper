@@ -49,7 +49,7 @@ pub fn excluded(exclusions: &str) -> bool {
 
 pub fn notify_finished() {
     std::thread::spawn(|| {
-        let _=Command::new("/usr/bin/osascript").args(["-e","display notification \"Queue finished. Review the tray before sharing.\" with title \"BloodyClipper\""]).status();
+        let _=Command::new("/usr/bin/osascript").args(["-e","display notification \"Queue finished. Review the tray before sharing.\" with title \"RustyClipper\""]).status();
     });
 }
 

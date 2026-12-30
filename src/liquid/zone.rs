@@ -1,6 +1,6 @@
 //! The empty tray has its own surface so hovering never moves the window
 //! controls or restarts the animation of the floating icon.
-use super::{FPS, Pixels, Spring, Surface, shade_at};
+use super::{FPS, Pixels, Spring, folded};
 use rune::Tx;
 use std::time::Duration;
 
@@ -152,8 +152,7 @@ fn draw(data: &mut [u8], t: f32, lift: f32, tilt: f32) {
     let scale = SCALE as f32;
     pool(data, x, age, squash, rise);
 
-    // Ballistic beads leave the lip at different speeds. The vertical
-    // radius grows with speed and contracts again at the crest.
+    // Flecks of paper spring away as the two panels meet.
     for (dx, diameter, life, delay) in [
         (-42., 6.3, 0.42, 0.),
         (47., 5.4, 0.38, 0.015),
@@ -172,34 +171,30 @@ fn draw(data: &mut [u8], t: f32, lift: f32, tilt: f32) {
         }
         let px = x + dx * (0.26 + 0.74 * u);
         let py = FLOOR - 640. * life * life * u * (1. - u);
-        shade_at(
-            data,
-            STRIDE,
-            [px * scale, py * scale],
-            d * scale,
-            Surface {
-                round: true,
-                stretch: 0.32 * (2. * u - 1.).abs(),
-                ..Default::default()
-            },
-        );
+        for row in
+            ((py - d) * scale).max(0.) as usize..(((py + d) * scale) as usize).min(HEIGHT * SCALE)
+        {
+            for col in
+                ((px - d) * scale).max(0.) as usize..(((px + d) * scale) as usize).min(STRIDE)
+            {
+                let dx = (col as f32 + 0.5) / scale - px;
+                let dy = (row as f32 + 0.5) / scale - py;
+                let alpha = (0.6 * d - dx.abs() - dy.abs() + 0.35).clamp(0., 1.);
+                if alpha > 0. {
+                    let i = (row * STRIDE + col) * 4;
+                    data[i..i + 4].copy_from_slice(&[255, 119, 24, (alpha * 255.) as u8]);
+                }
+            }
+        }
     }
-    let size = 43.;
-    let y = FLOOR - 5.2 - rise - 0.378 * size * (1. + stretch);
-    let glint = ease((age - 0.065) / 0.3) * (1. - ease((age - 0.365) / 0.39));
-    shade_at(
+    let y = FLOOR - 24.9 - 0.65 * rise + 5.5 * squash;
+    folded(
         data,
         STRIDE,
         [x * scale, y * scale],
-        size * scale,
-        Surface {
-            stretch,
-            lean: tilt * 0.15 + neck * 0.05,
-            ripple: neck * 0.022,
-            light: 0.28 * glint - 0.13 * tilt,
-            squash,
-            round: false,
-        },
+        52. * scale,
+        stretch,
+        tilt * 0.10 + neck * 0.04,
     );
 }
 
@@ -229,7 +224,7 @@ fn pool(data: &mut [u8], x: f32, age: f32, squash: f32, rise: f32) {
                 alpha = alpha.max(opacity * (1.45 - distance * scale).clamp(0., 1.));
             }
             let i = (row * STRIDE + col) * 4;
-            data[i..i + 4].copy_from_slice(&[245, 37, 76, (255. * alpha) as u8]);
+            data[i..i + 4].copy_from_slice(&[230, 101, 23, (255. * alpha) as u8]);
         }
     }
 }
@@ -286,7 +281,7 @@ mod tests {
                 assert!(span > 64);
             }
             if i == 32 {
-                // At least one bead is airborne well outside the main bulb.
+                // At least one fleck is airborne beyond the page.
                 assert!((0..STRIDE / 3).any(|x| (0..50 * SCALE).any(|y| alpha(x, y) > 200)));
             }
         }

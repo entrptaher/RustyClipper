@@ -94,8 +94,11 @@ impl Settings {
     // Publish both files together on first launch. Never overwrite a new
     // profile or re-import a recovery list the user already dismissed.
     fn import_previous(support: &Path) -> io::Result<()> {
-        let destination = support.join("BloodyClipper");
-        let previous = support.join("Blooddrop");
+        let destination = support.join("RustyClipper");
+        let mut previous = support.join("BloodyClipper");
+        if !previous.join("settings").try_exists()? {
+            previous = support.join("Blooddrop");
+        }
         if destination.try_exists()? || !previous.join("settings").try_exists()? {
             return Ok(());
         }
@@ -134,7 +137,7 @@ impl Settings {
     }
 
     pub fn file(name: &str) -> io::Result<PathBuf> {
-        Ok(Self::support()?.join("BloodyClipper").join(name))
+        Ok(Self::support()?.join("RustyClipper").join(name))
     }
     pub fn recipe(&self) -> Recipe {
         let mut r = self.profile.recipe.clone();
@@ -173,7 +176,7 @@ fn imports_preferences_once_and_respects_the_recovery_switch() {
     for recover in [true, false] {
         let dir = tempfile::tempdir().unwrap();
         let old = dir.path().join("Blooddrop");
-        let new = dir.path().join("BloodyClipper");
+        let new = dir.path().join("RustyClipper");
         fs::create_dir(&old).unwrap();
         let original = Settings {
             recover,

@@ -1,3 +1,4 @@
+mod cli;
 mod clipboard;
 mod drop_motion;
 mod editor;
@@ -5,6 +6,7 @@ mod engine;
 mod handoff;
 mod job;
 mod liquid;
+mod mcp;
 mod native;
 mod panel;
 mod policy;
@@ -497,6 +499,17 @@ fn main() {
         }
         return;
     }
+    if let Some(arg) = std::env::args_os().nth(1)
+        && arg == "compress"
+    {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(cli::main(&args));
+    }
+    if let Some(arg) = std::env::args_os().nth(1)
+        && arg == "mcp"
+    {
+        std::process::exit(mcp::main());
+    }
     let app = App::new(AppSpec::<State> {
         min_size: Some(panel::DROP_SIZE),
         families: ("system-ui", "ui-monospace"),
@@ -510,12 +523,14 @@ fn main() {
                 s.clipboard_pause = None;
                 return true;
             }
-            // Move the existing surface, without re-shading it or shifting
-            // its silhouette under the pointer on every drag event.
+            // AppKit follows the pointer immediately. Only the artwork
+            // inside the floating icon responds on the animation clock.
+            let active = s.queue.running() || s.hovering || !s.exported.is_empty();
             let changed = !s.visibility.hidden
-                && s.grab.is_none()
-                && s.liquid
-                    .tick(time, tx, s.settings.motion, s.queue.running());
+                && (!s.expanded || s.grab.is_none())
+                && s.liquid.tick(time, tx, s.settings.motion, active);
+            s.visibility
+                .animate_icon(time, active && s.settings.motion && !s.liquid.reduced.get());
             let show_zone = s.expanded
                 && !s.visibility.hidden
                 && s.editor.is_none()
@@ -561,7 +576,7 @@ fn main() {
             changed || zone_changed
         }),
         ..AppSpec::new(
-            "BloodyClipper",
+            "RustyClipper",
             panel::DROP_SIZE,
             State::default,
             panel::view,
@@ -633,7 +648,7 @@ fn main() {
         s.app = Some(handle);
         s.headless = headless;
         #[cfg(feature = "tooling")]
-        if headless && let Ok(config) = std::env::var("BLOODYCLIPPER_TEST_SETTINGS") {
+        if headless && let Ok(config) = std::env::var("RUSTYCLIPPER_TEST_SETTINGS") {
             s.settings = serde_json::from_str(&config).expect("Invalid test settings");
             s.queue.automatic(s.settings.automatic);
         }

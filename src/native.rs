@@ -8,9 +8,9 @@ use std::{
 };
 
 unsafe extern "C" {
-    fn bloodyclipper_window_buttons(parent: *mut c_void, collapse: extern "C" fn());
-    fn bloodyclipper_preview(parent: *mut c_void, source: *const c_char, output: *const c_char);
-    fn bloodyclipper_animated(path: *const c_char) -> bool;
+    fn rustyclipper_window_buttons(parent: *mut c_void, collapse: extern "C" fn());
+    fn rustyclipper_preview(parent: *mut c_void, source: *const c_char, output: *const c_char);
+    fn rustyclipper_animated(path: *const c_char) -> bool;
 }
 
 fn hosted(attach: impl FnOnce(*mut c_void)) -> Option<NativeView> {
@@ -43,7 +43,7 @@ pub fn disconnect() {
 pub fn buttons(app: &AppHandle<State>) -> Option<NativeView> {
     HOST.set(Some(app.clone()));
     // SAFETY: Rune owns the container NSView and attaches on the main thread.
-    hosted(|view| unsafe { bloodyclipper_window_buttons(view, minimize_to_drop) })
+    hosted(|view| unsafe { rustyclipper_window_buttons(view, minimize_to_drop) })
 }
 
 pub fn preview(source: &Path, output: Option<&Path>) -> Option<NativeView> {
@@ -55,7 +55,7 @@ pub fn preview(source: &Path, output: Option<&Path>) -> Option<NativeView> {
     // SAFETY: Swift copies the path strings synchronously and the container
     // retains the preview. No Rust state crosses the UI thread boundary.
     hosted(|view| unsafe {
-        bloodyclipper_preview(
+        rustyclipper_preview(
             view,
             source.as_ptr(),
             output.as_ref().map_or(std::ptr::null(), |s| s.as_ptr()),
@@ -68,5 +68,5 @@ pub fn animated(path: &Path) -> bool {
         return false;
     };
     // SAFETY: the path lives for the duration of the synchronous metadata read.
-    unsafe { bloodyclipper_animated(path.as_ptr()) }
+    unsafe { rustyclipper_animated(path.as_ptr()) }
 }

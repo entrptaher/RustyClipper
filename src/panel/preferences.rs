@@ -227,7 +227,7 @@ fn general(e: &Editor, p: &Palette) -> El {
             e.draft.notify = !e.draft.notify
         }))
         .child(
-            toggle("motion", "Liquid motion", d.motion, p, |e| {
+            toggle("motion", "Animations", d.motion, p, |e| {
                 e.draft.motion = !e.draft.motion
             })
             .help("Follows Reduce Motion on your Mac"),

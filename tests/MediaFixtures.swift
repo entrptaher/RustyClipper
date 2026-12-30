@@ -34,7 +34,7 @@ for number in 1...2 {
     pdf.beginPDFPage(nil)
     pdf.draw(image, in:CGRect(x:0,y:0,width:640,height:360))
     pdf.textPosition = CGPoint(x:20,y:380)
-    let title = NSAttributedString(string:"BloodyClipper sample page \(number)",attributes:[.font:NSFont.systemFont(ofSize:20)])
+    let title = NSAttributedString(string:"RustyClipper sample page \(number)",attributes:[.font:NSFont.systemFont(ofSize:20)])
     CTLineDraw(CTLineCreateWithAttributedString(title),pdf)
     pdf.endPDFPage()
 }

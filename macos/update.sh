@@ -6,7 +6,7 @@ script_dir=$(CDPATH='' cd -P -- "$(dirname "$0")" && pwd)
 usage() {
     printf '%s\n' 'Usage: sh macos/update.sh --check|--apply|--rollback INSTALLED.app CANDIDATE.app' \
         'Both bundles must be notarized Developer ID releases from the same team.' \
-        'No download or launch is performed. Quit BloodyClipper before applying an update.'
+        'No download or launch is performed. Quit RustyClipper before applying an update.'
 }
 mode=${1:-}
 case "$mode" in
@@ -35,14 +35,14 @@ team=$(codesign --display -vv "$current" 2>&1 | sed -n 's/^TeamIdentifier=//p')
 require_team "$team"
 verify_release "$current" "$team"
 verify_release "$candidate" "$team"
-printf 'Verified BloodyClipper build %s → %s for team %s.\n' "$old" "$new" "$team"
+printf 'Verified RustyClipper build %s → %s for team %s.\n' "$old" "$new" "$team"
 [ "$mode" != --check ] || exit 0
 
 # Prepare a private sibling on the same volume. No source is overwritten.
 # If the swap fails neither bundle changes. On success the staging path now
 # contains the previous release, even if the script is interrupted.
-backup=$(mktemp -d "$(dirname "$current")/.BloodyClipper-backup-$old.XXXXXX")
-staged="$backup/BloodyClipper.app"
+backup=$(mktemp -d "$(dirname "$current")/.RustyClipper-backup-$old.XXXXXX")
+staged="$backup/RustyClipper.app"
 ditto "$candidate" "$staged"
 check_layout "$staged"
 [ "$build" = "$new" ] || fail "Candidate build changed while staging."

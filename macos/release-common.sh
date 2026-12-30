@@ -23,12 +23,12 @@ plist_value() {
 
 check_layout() {
     links=$(find "$1" -type l -print -quit) || fail "Cannot inspect bundle."
-    [ -z "$links" ] || fail "Unexpected symlink inside BloodyClipper."
-    [ "$(plist_value "$1" CFBundleIdentifier)" = app.bloodyclipper ] || fail "Wrong bundle identifier."
-    [ "$(plist_value "$1" CFBundleExecutable)" = bloodyclipper ] || fail "Wrong executable."
+    [ -z "$links" ] || fail "Unexpected symlink inside RustyClipper."
+    [ "$(plist_value "$1" CFBundleIdentifier)" = app.rustyclipper ] || fail "Wrong bundle identifier."
+    [ "$(plist_value "$1" CFBundleExecutable)" = rustyclipper ] || fail "Wrong executable."
     [ "$(plist_value "$1" CFBundlePackageType)" = APPL ] || fail "Expected an application."
-    [ -x "$1/Contents/MacOS/bloodyclipper" ] && [ -x "$1/Contents/Helpers/MediaWorker" ] ||
-        fail "Missing BloodyClipper executable or media worker."
+    [ -x "$1/Contents/MacOS/rustyclipper" ] && [ -x "$1/Contents/Helpers/MediaWorker" ] ||
+        fail "Missing RustyClipper executable or media worker."
     build=$(plist_value "$1" CFBundleVersion) || fail "Build number missing."
     case "$build" in
         ''|0*|*[!0-9]*|??????????*) fail "Expected a positive integer build number of at most nine digits." ;;
@@ -46,8 +46,8 @@ verify_code() {
     # Apple-issued Developer ID Application certificates for the pinned team.
     policy="anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = \"$2\""
     codesign --verify --deep --strict "$1"
-    codesign --verify --strict -R "=identifier \"app.bloodyclipper\" and $policy" "$1"
-    codesign --verify --strict -R "=identifier \"app.bloodyclipper.media\" and $policy" "$1/Contents/Helpers/MediaWorker"
+    codesign --verify --strict -R "=identifier \"app.rustyclipper\" and $policy" "$1"
+    codesign --verify --strict -R "=identifier \"app.rustyclipper.media\" and $policy" "$1/Contents/Helpers/MediaWorker"
 }
 
 verify_release() {

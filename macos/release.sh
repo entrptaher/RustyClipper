@@ -4,8 +4,8 @@ set -eu
 script_dir=$(CDPATH='' cd -P -- "$(dirname "$0")" && pwd)
 . "$script_dir/release-common.sh"
 usage() {
-    printf '%s\n' 'Usage: sh macos/release.sh --notarize [path/to/BloodyClipper.app]' \
-        'Uses BLOODYCLIPPER_SIGN_IDENTITY, BLOODYCLIPPER_TEAM_ID and BLOODYCLIPPER_NOTARY_PROFILE.' \
+    printf '%s\n' 'Usage: sh macos/release.sh --notarize [path/to/RustyClipper.app]' \
+        'Uses RUSTYCLIPPER_SIGN_IDENTITY, RUSTYCLIPPER_TEAM_ID and RUSTYCLIPPER_NOTARY_PROFILE.' \
         'This signs a copy, uploads its ZIP to Apple and waits for notarization.'
 }
 
@@ -14,25 +14,25 @@ case "${1:-}" in
     --notarize) [ "$#" -le 2 ] || fail "Unexpected arguments." ;;
     *) usage >&2; exit 2 ;;
 esac
-identity=${BLOODYCLIPPER_SIGN_IDENTITY:-}
-team=${BLOODYCLIPPER_TEAM_ID:-}
-profile=${BLOODYCLIPPER_NOTARY_PROFILE:-}
+identity=${RUSTYCLIPPER_SIGN_IDENTITY:-}
+team=${RUSTYCLIPPER_TEAM_ID:-}
+profile=${RUSTYCLIPPER_NOTARY_PROFILE:-}
 case "$identity" in
     'Developer ID Application: '*) ;;
-    *) fail "Set BLOODYCLIPPER_SIGN_IDENTITY to a Developer ID Application certificate name." ;;
+    *) fail "Set RUSTYCLIPPER_SIGN_IDENTITY to a Developer ID Application certificate name." ;;
 esac
 require_team "$team"
-[ -n "$profile" ] || fail "Set BLOODYCLIPPER_NOTARY_PROFILE to an existing notarytool keychain profile name."
+[ -n "$profile" ] || fail "Set RUSTYCLIPPER_NOTARY_PROFILE to an existing notarytool keychain profile name."
 
-source_app=$(bundle_path "${2:-${CARGO_TARGET_DIR:-$script_dir/../target}/BloodyClipper.app}")
+source_app=$(bundle_path "${2:-${CARGO_TARGET_DIR:-$script_dir/../target}/RustyClipper.app}")
 check_layout "$source_app"
 codesign --verify --deep --strict "$source_app"
-release=$(mktemp -d "$(dirname "$source_app")/BloodyClipper-$build.XXXXXX")
-dest="$release/BloodyClipper.app"
+release=$(mktemp -d "$(dirname "$source_app")/RustyClipper-$build.XXXXXX")
+dest="$release/RustyClipper.app"
 printf 'Staging release in %s\n' "$release"
 ditto "$source_app" "$dest"
 check_layout "$dest"
-codesign --force --sign "$identity" --identifier app.bloodyclipper.media --timestamp --options runtime \
+codesign --force --sign "$identity" --identifier app.rustyclipper.media --timestamp --options runtime \
     "$dest/Contents/Helpers/MediaWorker"
 codesign --force --sign "$identity" --timestamp --options runtime "$dest"
 verify_code "$dest" "$team"
@@ -47,7 +47,7 @@ xcrun notarytool submit "$submission" --keychain-profile "$profile" --wait \
     fail "Notarization was not accepted. Inspect notarization.plist before retrying."
 xcrun stapler staple "$dest"
 verify_release "$dest" "$team"
-archive="$release/BloodyClipper-$build.zip"
+archive="$release/RustyClipper-$build.zip"
 ditto -c -k --keepParent "$dest" "$archive"
-(cd "$release" && shasum -a 256 "BloodyClipper-$build.zip" > "BloodyClipper-$build.zip.sha256")
+(cd "$release" && shasum -a 256 "RustyClipper-$build.zip" > "RustyClipper-$build.zip.sha256")
 printf 'Ready to distribute %s\n' "$archive"

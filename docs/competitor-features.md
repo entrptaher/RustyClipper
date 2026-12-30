@@ -1,6 +1,6 @@
 # Mac compression apps: full feature list
 
-For the current BloodyClipper comparison, newly identified competitors and release priorities, see the [competitive review](competitive-review.md).
+See the [workflow comparison](comparison.md) for current findings. This file preserves the original six-product inventory.
 
 Research date: 2026-12-26. Apps: Clop, GetCompress, Smol, SqueezeBar, Dinky, Froshiki.
 

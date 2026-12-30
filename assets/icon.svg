@@ -1,4 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#059669"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#ffffff">B</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="page" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="#ffdf88"/><stop offset=".54" stop-color="#ff9c37"/><stop offset="1" stop-color="#fb681b"/>
+    </linearGradient>
+    <linearGradient id="foot" x1=".3" y1="0" x2=".52" y2="1">
+      <stop stop-color="#ff8120"/><stop offset=".22" stop-color="#ffad40"/><stop offset="1" stop-color="#ff6817"/>
+    </linearGradient>
+    <linearGradient id="cut" x1=".4" y1="0" x2=".57" y2="1">
+      <stop stop-color="#5a1907"/><stop offset="1" stop-color="#b83500"/>
+    </linearGradient>
+    <linearGradient id="tab" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fffced"/><stop offset="1" stop-color="#ffe6a6"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linejoin="round">
+    <path d="M8 58H76V85Q76 95 66 95H18Q8 95 8 85Z" fill="url(#foot)" stroke="#ff983c" stroke-width="1.5"/>
+    <path d="M24 46V15Q24 5 34 5H68L92 29V46Z" fill="url(#page)" stroke="#ffb556" stroke-width="1.5"/>
+    <path d="M68 5 92 29V42L70 29Q66 26 66 21Z" fill="#bc3c00" opacity=".44"/>
+    <path d="M68 4.3V21Q68 29 76 29H92.7Z" fill="url(#tab)"/>
+    <path d="M23.5 45.5H91.8L76 58.8H8Z" fill="url(#cut)"/>
+    <path d="M24 45H91.4M9 58.8H75.4" fill="none" stroke="#ffe293" stroke-width="1.6"/>
+    <path d="M37 22 49 33 61 22M30 82 42 71 54 82" stroke="#351709" stroke-linecap="round" stroke-width="8.8" fill="none"/>
+  </g>
 </svg>

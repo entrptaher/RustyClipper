@@ -4,23 +4,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'none'; img-src blob: data:; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+    content="default-src 'none'; img-src 'self' blob: data:; manifest-src 'self'; worker-src 'self'; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
   />
-  <title>BloodyClipper · Local file compressor</title>
+  <meta name="theme-color" content="#231c17" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" href="icon-192.png" />
+  <title>RustyClipper · Local file compressor</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg: #151316;
-      --panel: #201d21;
-      --well: #191619;
-      --muted: #c1b3b9;
-      --line: #41383e;
-      --soft: #42242d;
-      --red: #ff8196;
-      --primary: #ce1639;
-      --focus: #ffaab3;
-      --ink: #fff9fa;
-      --good: #89daba;
+      --bg: #171514;
+      --panel: #211e1a;
+      --well: #1c1916;
+      --muted: #cabfb4;
+      --line: #4a4038;
+      --soft: #412a1a;
+      --accent: #ffaa65;
+      --primary: #bf4710;
+      --focus: #ffd7a0;
+      --ink: #fff8ef;
+      --good: #80dec2;
       font:
         14px/1.45 -apple-system,
         BlinkMacSystemFont,
@@ -61,7 +64,7 @@
     button:hover:not(:disabled),
     .btn:hover {
       background: var(--soft);
-      border-color: var(--red);
+      border-color: var(--accent);
     }
     button:disabled {
       opacity: 0.46;
@@ -73,7 +76,7 @@
       border-color: transparent;
     }
     button.primary:hover:not(:disabled) {
-      background: #ea2046;
+      background: #d15110;
       color: white;
     }
     button.quiet {
@@ -82,7 +85,7 @@
       border-color: transparent;
     }
     .accent {
-      color: var(--red);
+      color: var(--accent);
     }
     .small,
     small {
@@ -163,7 +166,7 @@
       flex-direction: column;
       padding: 26px 16px;
       position: relative;
-      background: radial-gradient(ellipse at 50% 34%, #52243088, transparent 65%);
+      background: radial-gradient(ellipse at 50% 34%, #7b3a1488, transparent 65%);
     }
     .drop h2 {
       font-size: 25px;
@@ -189,7 +192,7 @@
       bottom: 5px;
       width: 160px;
       height: 28px;
-      border: 1px solid #d344625e;
+      border: 1px solid #eb67285e;
       border-radius: 50%;
     }
     .art:after {
@@ -197,14 +200,14 @@
       bottom: 11px;
       width: 110px;
       height: 16px;
-      border-color: #f14c6b97;
+      border-color: #ff893097;
     }
     .art svg {
       position: relative;
       z-index: 1;
     }
     .dragging .panel:first-child {
-      outline: 2px solid var(--red);
+      outline: 2px solid var(--accent);
       outline-offset: -3px;
     }
     .dragging .art svg {
@@ -312,14 +315,14 @@
     }
     #feedback.alert,
     .error {
-      color: var(--red);
+      color: var(--accent);
     }
     #feedback.ok,
     .ok {
       color: var(--good);
     }
     #notice {
-      color: var(--red);
+      color: var(--accent);
       margin-bottom: 15px;
     }
     #tray {
@@ -383,7 +386,7 @@
       overflow-wrap: anywhere;
     }
     .file a {
-      color: var(--red);
+      color: var(--accent);
       text-decoration: none;
       font-size: 13px;
     }
@@ -418,7 +421,7 @@
       position: absolute;
       top: 10px;
       left: 10px;
-      background: #171318df;
+      background: #171511df;
       color: white;
       padding: 4px 8px;
       font-size: 12px;
@@ -465,7 +468,7 @@
       background: var(--good);
     }
     .meter > div.over {
-      background: var(--red);
+      background: var(--accent);
     }
     [hidden] {
       display: none !important;
@@ -478,6 +481,28 @@
         opacity: 0.5;
       }
     }
+    .fold { transform-origin: center; }
+    @media (prefers-reduced-motion: no-preference) {
+      header:hover .fold, .drop:hover .fold { animation: squeeze 820ms both; }
+      .drop:hover .art:before, .drop:hover .art:after { animation: ripple 820ms ease-out; }
+      .drop:hover .art:after { animation-delay: 100ms; }
+      .dragging .fold, .working .fold { animation: squeeze 1.12s infinite; }
+      .dragging .art { animation: breathe 680ms ease-in-out infinite alternate; }
+      .working .meter > div { background: repeating-linear-gradient(115deg,var(--accent) 0 9px,transparent 9px 16px); animation: sweep 650ms linear infinite; }
+      .meter > div { transition: width 230ms ease-out; }
+      button, .btn, .file a { transition: transform 140ms ease-out,background 160ms ease-out; }
+      button:hover:not(:disabled), .btn:hover, .file a:hover { transform:translateY(-2px); }
+      button:active:not(:disabled), .btn:active { transform:scale(.96); }
+    }
+    @keyframes squeeze {
+      22% { transform:translateY(-4px) scale(.96,1.06); }
+      42% { transform:translateY(3px) scale(1.09,.67); }
+      66% { transform:translateY(-2px) scale(.98,1.04); }
+      82% { transform:scale(1.01,.96); }
+    }
+    @keyframes ripple { 0% { transform:scale(.4); } 65% { transform:scale(1.25);opacity:.2; } }
+    @keyframes breathe { to { transform:translateY(-5px) scale(1.07); } }
+    @keyframes sweep { to { background-position: 53px 0; } }
     @media (prefers-reduced-motion: reduce) {
       * {
         animation: none !important;
@@ -531,51 +556,73 @@
         font-size: 12px;
       }
     }
+    @media (max-width: 540px) {
+      .layout { gap: 12px; }
+      main { padding: 12px 10px max(18px, env(safe-area-inset-bottom)); }
+      header h1 { font-size: 19px; }
+      header svg { width: 27px; height: 29px; }
+      .status { font-size: 11px; }
+      button, .btn, .file a { min-height: 44px; }
+      .file a { display:flex; align-items:center; }
+      .file button.remove { min-width: 40px; }
+      #frame { height: 158px; }
+      input[type="number"], select { font-size: 16px; }
+      #list { max-height: 196px; }
+    }
     @media (prefers-color-scheme: light) {
       :root {
         color-scheme: light;
-        --bg: #faf6f7;
+        --bg: #faf7f2;
         --panel: white;
-        --well: #f6f3f3;
-        --muted: #735e66;
-        --line: #eadce0;
-        --soft: #fff0f2;
-        --red: #bd1333;
-        --focus: #d4193e;
-        --ink: #26151a;
+        --well: #f7f4f0;
+        --muted: #705f50;
+        --line: #ece1d6;
+        --soft: #ffedda;
+        --accent: #a03a09;
+        --focus: #b4440e;
+        --ink: #291e15;
         --good: #087451;
       }
       .drop {
-        background: radial-gradient(ellipse at 50% 34%, #ffdce3aa, transparent 65%);
+        background: radial-gradient(ellipse at 50% 34%, #ffd29caa, transparent 65%);
       }
     }
   </style>
   <body>
-    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-      <defs>
-        <radialGradient id="ruby" cx=".29" cy=".37" r=".74">
-          <stop stop-color="#ff3347" />
-          <stop offset=".45" stop-color="#de0b2c" />
-          <stop offset=".82" stop-color="#950021" />
-          <stop offset=".98" stop-color="#fa1738" />
-        </radialGradient>
-        <symbol id="drop" viewBox="0 0 100 120">
-          <path
-            fill="url(#ruby)"
-            stroke="#ff445e"
-            d="M50 4 C45 20 10 45 10 73 A40 40 0 0 0 90 73 C90 45 55 20 50 4Z"
-          />
-          <path fill="#fff5" d="M20 68Q14 60 44 28Q27 54 26 64Q25 71 20 68" />
-          <path fill="#fff" d="M21 64Q19 56 34 43Q27 54 25 62Q24 67 21 64" />
-          <circle cx="22" cy="71" r="2.3" fill="white" />
-        </symbol>
-      </defs>
-    </svg>
+    <!-- mark -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="page" x1="0" y1="0" x2=".7" y2="1">
+      <stop stop-color="#ffdf88"/><stop offset=".54" stop-color="#ff9c37"/><stop offset="1" stop-color="#fb681b"/>
+    </linearGradient>
+    <linearGradient id="foot" x1=".3" y1="0" x2=".52" y2="1">
+      <stop stop-color="#ff8120"/><stop offset=".22" stop-color="#ffad40"/><stop offset="1" stop-color="#ff6817"/>
+    </linearGradient>
+    <linearGradient id="cut" x1=".4" y1="0" x2=".57" y2="1">
+      <stop stop-color="#5a1907"/><stop offset="1" stop-color="#b83500"/>
+    </linearGradient>
+    <linearGradient id="tab" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#fffced"/><stop offset="1" stop-color="#ffe6a6"/>
+    </linearGradient>
+  </defs>
+  <symbol id="fold" viewBox="0 0 100 100">
+<g stroke-linejoin="round">
+    <path d="M8 58H76V85Q76 95 66 95H18Q8 95 8 85Z" fill="url(#foot)" stroke="#ff983c" stroke-width="1.5"/>
+    <path d="M24 46V15Q24 5 34 5H68L92 29V46Z" fill="url(#page)" stroke="#ffb556" stroke-width="1.5"/>
+    <path d="M68 5 92 29V42L70 29Q66 26 66 21Z" fill="#bc3c00" opacity=".44"/>
+    <path d="M68 4.3V21Q68 29 76 29H92.7Z" fill="url(#tab)"/>
+    <path d="M23.5 45.5H91.8L76 58.8H8Z" fill="url(#cut)"/>
+    <path d="M24 45H91.4M9 58.8H75.4" fill="none" stroke="#ffe293" stroke-width="1.6"/>
+    <path d="M37 22 49 33 61 22M30 82 42 71 54 82" stroke="#351709" stroke-linecap="round" stroke-width="8.8" fill="none"/>
+  </g>
+</symbol>
+</svg>
+    <!-- /mark -->
     <main>
       <header class="row spread">
         <div class="row">
-          <svg aria-hidden="true"><use href="#drop" /></svg>
-          <h1>BloodyClipper</h1>
+          <svg viewBox="0 0 100 100" aria-hidden="true"><use class="fold" href="#fold"/></svg>
+          <h1>RustyClipper</h1>
         </div>
         <span class="status">On this device</span>
       </header>
@@ -584,7 +631,7 @@
         <section class="panel" aria-label="Media tray">
           <div id="empty" class="drop">
             <div class="art">
-              <svg aria-hidden="true"><use href="#drop" /></svg>
+              <svg viewBox="0 0 100 100" aria-hidden="true"><use class="fold" href="#fold"/></svg>
             </div>
             <div>
               <h2>Drop your files here</h2>
@@ -661,11 +708,12 @@
             </div>
             <p class="small">1 MB = 1,000,000 bytes</p>
             <label class="row setting" style="display: flex"
-              ><input id="resize" type="checkbox" />Allow image resizing to fit</label
+              ><input id="resize" type="checkbox" />Allow resizing to fit</label
             >
             <p id="videoHelp" class="small" hidden>
               Videos use real-time WebM recording. Keep this tab visible and review the audio before
-              sharing. Smaller originals are kept.
+              sharing. Smaller originals are kept. Bitrate alone cannot shrink a WebM, so a clip that
+              is over its cap is retried at a lower resolution when resizing is allowed.
             </p>
           </fieldset>
           <hr />
@@ -675,6 +723,7 @@
           <div class="stack">
             <button class="primary" id="start" disabled>Compress</button>
             <button id="stop" hidden>Cancel all</button>
+            <button id="share" hidden>Share files</button>
             <button id="download" draggable="true" hidden>Download</button>
           </div>
         </aside>
@@ -687,6 +736,19 @@
     </main>
     <script>
       'use strict';
+      if (matchMedia('(pointer: coarse)').matches) {
+        document.querySelector('.drop h2').textContent = 'Shrink photos and videos';
+        document.querySelector('.drop p').textContent = 'Choose a batch and set one size limit.';
+      }
+      if (isSecureContext && location.protocol !== 'file:') {
+        const manifest = document.createElement('link');
+        manifest.rel = 'manifest';
+        manifest.href = './app.webmanifest';
+        document.head.append(manifest);
+        navigator.serviceWorker?.register('./worker.js').catch(() => {
+          document.querySelector('.status').textContent = 'Offline cache unavailable';
+        });
+      }
       const $ = (id) => document.getElementById(id),
         items = [];
       const size = (n) =>
@@ -706,10 +768,18 @@
       let focus,
         controller = null,
         bundle = null,
-        showResult = false;
+        showResult = false,
+        skipped = [];
       function note(message = '') {
-        $('notice').hidden = !message;
-        $('notice').textContent = message;
+        const text =
+          message ||
+          (skipped.length
+            ? 'Skipped ' +
+              skipped.join(', ') +
+              '. Choose a supported video or a still PNG, JPEG or WebP under 48 MB.'
+            : '');
+        $('notice').hidden = !text;
+        $('notice').textContent = text;
       }
       function create(tag, cls = '', txt = '') {
         const elem = document.createElement(tag);
@@ -759,13 +829,8 @@
           focus = valid[0];
           showResult = false;
         }
-        note(
-          invalid.length
-            ? 'Skipped ' +
-                invalid.join(', ') +
-                '. Choose a supported video or a still PNG, JPEG or WebP under 48 MB.'
-            : '',
-        );
+        skipped = invalid;
+        note();
         render();
       }
       $('choose').onclick = $('add').onclick = () => $('picker').click();
@@ -789,7 +854,7 @@
       addEventListener('drop', (e) => {
         e.preventDefault();
         document.body.classList.remove('dragging');
-        if (!e.dataTransfer.types.includes('application/x-bloodyclipper')) addFiles(e.dataTransfer.files);
+        if (!e.dataTransfer.types.includes('application/x-rustyclipper')) addFiles(e.dataTransfer.files);
       });
       addEventListener('dragend', () => document.body.classList.remove('dragging'));
       $('all').onchange = () => {
@@ -800,6 +865,7 @@
         for (const i of items) dispose(i);
         items.length = 0;
         focus = null;
+        skipped = [];
         note();
         render();
         $('choose').focus();
@@ -867,7 +933,7 @@
           dt.items.add(file);
         } catch {}
         dt.setData('DownloadURL', file.type + ':' + file.name + ':' + url);
-        dt.setData('application/x-bloodyclipper', 'file');
+        dt.setData('application/x-rustyclipper', 'file');
       }
       function link(file, url) {
         const a = create('a', '', 'Save');
@@ -970,17 +1036,21 @@
         const total = mb('total'),
           valid = $('total').validity.valid && $('each').validity.valid;
         $('start').disabled = !valid || !count || active;
+        document.body.classList.toggle('working', Boolean(active));
         $('start').hidden = active;
         $('stop').hidden = !active;
         $('start').textContent = count
           ? 'Compress ' + count + (count === 1 ? ' file' : ' files')
           : 'Compress';
         $('count').textContent = count ? count + ' selected' : 'Nothing selected';
-        $('amount').textContent = complete ? size(out) : size(sum);
+        const failed = batch.filter((i) => i.error),
+          settled = !active && count > 0 && !batch.some((i) => i.pending),
+          finished = settled && done.length > 0;
+        $('amount').textContent = finished ? size(out) : size(sum);
         const success = complete && out <= total && valid && !active;
         $('feedback').className = success
           ? 'ok'
-          : !valid || batch.some((i) => i.error) || (complete && out > total)
+          : !valid || failed.length || (complete && out > total)
             ? 'alert'
             : '';
         $('feedback').textContent = !valid
@@ -989,8 +1059,13 @@
             ? 'Compressing · ' + done.length + ' of ' + count + ' ready'
             : !count
               ? 'Select files to begin.'
-              : batch.some((i) => i.error)
-                ? 'Check failed items or select a smaller batch.'
+              : failed.length
+                ? done.length
+                  ? done.length +
+                    ' of ' +
+                    count +
+                    ' ready. The rest failed — fix or remove them, then compress again.'
+                  : 'Nothing compressed. Fix or remove the failed items.'
                 : complete
                   ? out > total
                     ? size(out - total) + ' over the limit. Compress again.'
@@ -999,17 +1074,40 @@
                       ' bytes ready.'
                   : size(sum) + ' before compression.';
         $('line').parentElement.hidden = !valid || !Number.isFinite(total) || !count;
-        $('line').style.width = Math.min(100, (100 * (complete ? out : sum)) / total) + '%';
-        $('line').className = (complete ? out : sum) > total ? 'over' : '';
-        const down = $('download');
-        down.hidden = !success;
-        down.disabled = true;
-        if (success) {
+        $('line').style.width = Math.min(100, (100 * (finished ? out : sum)) / total) + '%';
+        $('line').className = (finished ? out : sum) > total ? 'over' : '';
+        // Only offer the complete, current selection, even if a partial ZIP
+        // can still be downloaded. Share individual files without ZIP overhead.
+        const share = $('share');
+        share.hidden = true;
+        share.onclick = null;
+        if (success && navigator.share && navigator.canShare) {
           const files = done.map((i) => i.result);
-          const output = count === 1 ? files[0] : zip(files);
+          if (navigator.canShare({ files })) {
+            share.hidden = false;
+            share.textContent = count === 1 ? 'Share file' : 'Share ' + count + ' files';
+            share.onclick = async () => {
+              share.disabled = true;
+              try {
+                await navigator.share({ files });
+              } catch (error) {
+                if (error.name !== 'AbortError') note('Sharing failed. Download the files instead.');
+              } finally {
+                share.disabled = false;
+              }
+            };
+          }
+        }
+        const down = $('download');
+        down.hidden = !(finished && out <= total && valid);
+        down.disabled = true;
+        if (!down.hidden) {
+          const files = done.map((i) => i.result);
+          const output = files.length === 1 ? files[0] : zip(files);
           if (output.size <= total) {
             bundle = { file: output, url: URL.createObjectURL(output) };
-            down.textContent = count === 1 ? 'Download file' : 'Download ZIP · ' + size(output.size);
+            down.textContent =
+              files.length === 1 ? 'Download file' : 'Download ZIP · ' + size(output.size);
             down.disabled = false;
             down.title = 'Download or drag where supported';
           } else {
@@ -1157,7 +1255,11 @@
           canvas.width = canvas.height = 0;
         }
       }
-      async function movie(i, limit, signal, rateScale = 1) {
+      const even = (n) => Math.max(2, Math.round(n / 2) * 2);
+      const MIN_SCALE = 0.25,
+        MIN_SIDE = 240,
+        MAX_TAKES = 3;
+      async function movie(i, limit, signal, scale = 1, take = 1) {
         const v = media(i, i.url);
         v.muted = true;
         if (typeof v.captureStream !== 'function' || typeof MediaRecorder === 'undefined')
@@ -1176,7 +1278,7 @@
             });
           });
         }
-        let stream, recorder;
+        let stream, recorder, canvas, source, paint = 0;
         try {
           const loaded = once('loadeddata');
           v.preload = 'auto';
@@ -1190,18 +1292,40 @@
             v.videoWidth * v.videoHeight > 8294400
           )
             throw Error('Choose a playable clip under 10 minutes and up to 4K.');
-          const videoRate = Math.floor(
-            Math.min(4e6, (Math.min(limit, i.file.size) * 7) / v.duration - 128000) * rateScale,
+          if (Number.isFinite(limit) && i.file.size <= limit) return i.file;
+          const outW = even(v.videoWidth * scale),
+            outH = even(v.videoHeight * scale);
+          const videoRate = Math.max(
+            90000,
+            Math.floor(
+              Math.min(4e6, (Math.min(limit, i.file.size) * 7) / v.duration - 128000) * scale * scale,
+            ),
           );
-          if (videoRate < 90000) {
-            if (i.file.size <= limit) return i.file;
-            throw Error('Video budget is too small. Raise the limit.');
-          }
           check(signal);
-          stream = v.captureStream();
-          const audioTracks = stream.getAudioTracks().length;
-          if (stream.getVideoTracks().length !== 1 || audioTracks > 1)
+          source = v.captureStream();
+          const audioTracks = source.getAudioTracks().length;
+          if (source.getVideoTracks().length !== 1 || audioTracks > 1)
             throw Error('Unsupported video or audio tracks.');
+          if (scale === 1) {
+            stream = source;
+          } else {
+            canvas = document.createElement('canvas');
+            canvas.width = outW;
+            canvas.height = outH;
+            canvas.style.cssText =
+              'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
+            document.body.append(canvas);
+            const g = canvas.getContext('2d');
+            const frame = () => {
+              g.drawImage(v, 0, 0, outW, outH);
+              if (!v.ended && !v.paused) paint = requestAnimationFrame(frame);
+            };
+            stream = new MediaStream([
+              ...canvas.captureStream().getVideoTracks(),
+              ...source.getAudioTracks(),
+            ]);
+            paint = requestAnimationFrame(frame);
+          }
           const parts = [];
           let length = 0;
           recorder = new MediaRecorder(stream, {
@@ -1250,13 +1374,38 @@
           check(signal);
           if (!v.ended || !recording.size) throw Error('Incomplete capture. Original kept.');
           if (recording.size >= i.file.size && i.file.size <= limit) return i.file;
-          if (recording.size > limit && rateScale === 1) {
-            i.status = 'Retrying WebM at a lower bitrate…';
+          if (recording.size > limit) {
+            if (!$('resize').checked)
+              throw Error(
+                'WebM is ' +
+                  size(recording.size) +
+                  ' at ' +
+                  outW +
+                  '×' +
+                  outH +
+                  '. Allow resizing or raise the cap.',
+              );
+            const floor = Math.max(MIN_SCALE, MIN_SIDE / Math.min(v.videoWidth, v.videoHeight));
+            const next = Math.max(
+              floor,
+              Math.min(scale * 0.9, Math.sqrt((0.85 * limit) / recording.size) * scale),
+            );
+            if (take >= MAX_TAKES || next >= scale)
+              throw Error(
+                'Cannot fit this clip in ' +
+                  size(limit) +
+                  '. Smallest tried was ' +
+                  outW +
+                  '×' +
+                  outH +
+                  ' at ' +
+                  size(recording.size) +
+                  '. Trim the clip or raise the cap.',
+              );
+            i.status = 'Retrying WebM at ' + even(v.videoWidth * next) + '×' + even(v.videoHeight * next) + '…';
             render();
-            return movie(i, limit, signal, (0.72 * limit) / recording.size);
+            return movie(i, limit, signal, next, take + 1);
           }
-          if (recording.size > limit)
-            throw Error('WebM still exceeds the limit. Raise the cap or trim your clip.');
           const url = URL.createObjectURL(recording),
             probe = media(i, url);
           try {
@@ -1268,8 +1417,8 @@
             });
             const tracks = probe.captureStream();
             const valid =
-              probe.videoWidth === v.videoWidth &&
-              probe.videoHeight === v.videoHeight &&
+              probe.videoWidth === outW &&
+              probe.videoHeight === outH &&
               tracks.getAudioTracks().length === audioTracks;
             tracks.getTracks().forEach((t) => t.stop());
             if (!valid) throw Error('Output dimensions or audio changed. Original kept.');
@@ -1282,7 +1431,10 @@
         } finally {
           v.onended = v.onerror = v.ontimeupdate = null;
           v.pause();
+          cancelAnimationFrame(paint);
           stream?.getTracks().forEach((t) => t.stop());
+          source?.getTracks().forEach((t) => t.stop());
+          canvas?.remove();
           v.removeAttribute('src');
           v.load();
         }
@@ -1411,7 +1563,7 @@
         add(end, 10, files.length);
         put(end, 12, length);
         put(end, 16, offset);
-        return new File([...body, ...dir, end.buffer], 'BloodyClipper.zip', { type: 'application/zip' });
+        return new File([...body, ...dir, end.buffer], 'RustyClipper.zip', { type: 'application/zip' });
       }
       render();
     </script>

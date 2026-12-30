@@ -400,7 +400,7 @@ impl State {
                 Ok(status) => e.login_status = status,
                 Err(_) => {
                     e.page = Page::General;
-                    self.notify("Move BloodyClipper to Applications first", tx);
+                    self.notify("Move RustyClipper to Applications first", tx);
                     return;
                 }
             }
@@ -469,7 +469,7 @@ impl State {
             }
         }
         if e.login && e.login_status == LoginItemStatus::RequiresApproval {
-            self.notify("Approve BloodyClipper in System Settings → Login Items", tx);
+            self.notify("Approve RustyClipper in System Settings → Login Items", tx);
         } else if old.shortcut != self.settings.shortcut
             || old.dock_right != self.settings.dock_right
         {

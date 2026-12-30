@@ -9,7 +9,7 @@ fn render(events: &str) -> String {
     let script = dir.path().join("actions.json");
     let tree = dir.path().join("tray.json");
     std::fs::write(&script, events).unwrap();
-    let result = Command::new(env!("CARGO_BIN_EXE_bloodyclipper"))
+    let result = Command::new(env!("CARGO_BIN_EXE_rustyclipper"))
         .arg("--script")
         .arg(script)
         .args(["--frames", "240", "--tree"])
