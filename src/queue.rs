@@ -103,6 +103,20 @@ impl Queue {
             }
         }
     }
+    pub fn update_pending_limits(&mut self, old: &Recipe, next: &Recipe) {
+        for item in &mut self.items {
+            if !item.locked
+                && item.selected
+                && matches!(item.phase, Phase::Waiting | Phase::Failed(_))
+            {
+                if item.recipe.target == old.target {
+                    item.recipe.target = next.target;
+                }
+                item.recipe.batch_limits = next.batch_limits.clone();
+            }
+        }
+    }
+
     pub fn release_batch(&mut self) {
         // If only part of a paste was approved, it is no longer a complete
         // clipboard replacement. Split the waiting rows into a separate group
@@ -257,7 +271,7 @@ impl Queue {
             .items
             .iter()
             .filter(|r| r.batch == batch)
-            .all(|r| r.output().is_some() && r.revision == revision)
+            .all(|r| r.output().is_some_and(|out| !out.needs_review()) && r.revision == revision)
             && (auto
                 || self
                     .items

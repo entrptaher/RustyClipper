@@ -1,8 +1,8 @@
 <p align="center"><img src="assets/rustyclipper.svg" width="96" height="96" alt=""></p>
 <h1 align="center">RustyClipper</h1>
-<p align="center"><strong>Fit the whole attachment list under one limit.</strong></p>
+<p align="center"><strong>Drop files. Compress locally. Drag them into your draft.</strong></p>
 
-A PDF, a video and a photo need to fit in one message. Choose the files, set a total and check the result before dragging them into your draft. RustyClipper compresses locally and keeps the originals.
+RustyClipper starts in **Smart** mode with **No limit**. Drop images, videos, audio or PDFs and let the tray find smaller copies. Originals stay on your Mac. Add a size limit only when a destination requires one.
 
 <p align="center">
   <a href="assets/media/rustyclipper.mp4"><img src="assets/media/demo.gif" width="720" alt="Three files shrink from 12.51 MB to 1.66 MB under a 2 MB total limit."></a>
@@ -32,13 +32,23 @@ On macOS, [build the app](#build-test-and-distribute) and open `target/RustyClip
 
 <p align="center"><img src="assets/media/drop-zone.png" width="42%" alt="Choose files or paste into the empty tray."> &nbsp; <img src="assets/media/ready.png" width="42%" alt="Three checked outputs fit the batch limit."></p>
 
+### Choosing a mode
+
+- **Smart** checks a decoded sample of supported still-image exports against the source at the export dimensions. It can try another quality level to save bytes or protect detail. A sample can miss fine detail. Use Space to compare important results.
+- **Lossless** optimizes PNGs and checks the decoded pixels. It keeps other formats unchanged, including their metadata. Incompatible edits or an impossible cap produce an error.
+- **Aggressive** favors smaller files and can sacrifice detail.
+
+Smart uses clip duration, dimensions, frame rate, source bitrate and audio to estimate a reasonable video budget. For extreme requests it suggests a larger file or a shorter clip. The estimate cannot guarantee a particular visual result. Outputs flagged for review stay out of automatic clipboard replacement. [Media checks](tests/check-smart-media.sh)
+
+Existing desktop High and Balanced preferences migrate to Smart. Smaller becomes Aggressive. Saved limits remain in effect.
+
 The folded page flexes when you hover or drag. During compression each active row displays a progress ring. Once processing stops, the bar shows the share of your size limit used. Disable **Animations** under **General** or use macOS Reduce Motion for a still icon.
 
 On first launch, RustyClipper copies your existing preferences and presets from the previous app. If recovery was enabled, it also imports the saved list of pending files. The original data stays in place. Because the macOS app identifier changed, check **Open at login** in **Settings → General** if you used it before.
 
 1. **Choose what leaves the tray.** A new explicit batch becomes the selection. Earlier results remain available. Background clipboard and watched-folder arrivals start unchecked. Click a checkbox or filename to include or exclude it. ⌘A toggles the selection.
-2. **Set a destination.** Click **Set limit** or ⌘F. Use a per-file cap, a combined cap or both. You can restrict count and extensions, reserve headroom, protect the original resolution or allow resizing. The panel supports decimal MB and binary MiB. To apply changes to the selection, use **…** beside **Save** in Limits or Export.
-3. **Compress.** Auto-compress starts on. Turn it off to stage files. Click **Balanced** to choose a quality level for new files and checked, unlocked waiting items. **Compress** or Return starts only the checked waiting items. Copies added during that run stay queued.
+2. **Optionally set a size limit.** Click **No limit**. Choose **Whole selection** or **Each file**, then select Chat (10 MB), Email (20 MB) or Upload (100 MB). These are examples. **Custom…** or ⌘F opens the editor for exact limits, including both caps together. You can restrict count and extensions, reserve headroom, protect the original resolution or allow resizing. The panel supports decimal MB and binary MiB. To apply changes to the selection, use **…** beside **Save** in Limits or Export.
+3. **Compress.** Auto-compress starts on. Turn it off to stage files. Click **Smart** to choose a mode for new files and checked, unlocked waiting items. **Compress** or Return starts only the checked waiting items. Copies added during that run stay queued.
 4. **Check the result.** Click a thumbnail or press Space to compare. Each row has a **…** menu for edits, retry from the original, undo, priority, reordering, pinning, size locking, copying as a file and Save As. ⌘S saves a new copy without replacing an existing file.
 5. **Drag to chat.** A check means the selection passed the current size, count and format checks. Drag the icon or use the tray’s **Drag to chat** control. The set freezes on mouse-down. A partial batch shows how many are ready and offers a separate **Drag N now** action. Drag a single result to use just that file. A successful drop deselects unpinned items. Cancellation keeps the selection. Always check the receiving draft. An accepted file drag cannot prove an upload completed.
 
@@ -94,7 +104,7 @@ app="$PWD/target/RustyClipper.app/Contents/MacOS/rustyclipper"
 "$app" compress --total 2MB --max-size 1MB --out ./small --json Book.pdf Recording.mov Photo.jpg
 ```
 
-The CLI checks the whole batch before publishing files. Exit code 0 means success, 1 means a file failed or missed a cap, and 2 means invalid arguments. Use `--no-resize` to keep dimensions, `--strip` to request metadata removal and `--quality high` to prioritize fidelity.
+The CLI starts in Smart mode without a cap. A combined cap stages the whole batch before publishing. Without a combined cap, files publish individually. Exit code 0 means success, 1 means a file failed or missed a cap, and 2 means invalid arguments. Use `--no-resize` to keep dimensions, `--strip` to request metadata removal and `--quality smart`, `--quality lossless` or `--quality aggressive` to choose a mode. CLI callers can still explicitly request `high`, `balanced` and `small` for older workflows.
 
 For a trusted MCP client, set the command to the absolute executable path above and its arguments to `["mcp"]`. The stdio server exposes one [compress tool](src/mcp.rs). It reads local paths and writes files. An example tool input is
 

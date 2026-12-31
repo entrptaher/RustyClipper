@@ -319,6 +319,68 @@ impl State {
         }
     }
 
+    pub fn limit_menu(&mut self, tx: &mut Tx) {
+        let caps = &self.settings.profile.limits;
+        let shortcuts = |each: bool| {
+            PopupMenu::new().items([("Chat", 10), ("Email", 20), ("Upload", 100)].map(
+                |(name, mb)| {
+                    let bytes = mb * 1_000_000;
+                    let active = if each {
+                        caps.total == 0 && caps.each() == bytes
+                    } else {
+                        caps.per_file == 0 && caps.combined() == bytes
+                    };
+                    let scope = if each { "each" } else { "total" };
+                    PopupItem::new(format!("{scope}-{mb}"), format!("{name} · {mb} MB"))
+                        .checked(active)
+                },
+            ))
+        };
+        let menu = PopupMenu::new()
+            .item(PopupItem::new("none", "No limit").checked(caps.total == 0 && caps.per_file == 0))
+            .separator()
+            .submenu("Whole selection", shortcuts(false))
+            .submenu("Each file", shortcuts(true))
+            .item(PopupItem::new("custom", "Custom…"));
+        tx.popup_menu(menu, "limits", |s: &mut State, choice, tx| {
+            let Some(id) = choice else { return };
+            if id == "custom" {
+                s.edit_page(Page::Limits, tx);
+                return;
+            }
+            let (total, each) = if id == "none" {
+                (0, 0)
+            } else {
+                let Some((scope, value)) = id.split_once('-') else {
+                    return;
+                };
+                let Some(mb) = value
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|v| matches!(v, 10 | 20 | 100))
+                else {
+                    return;
+                };
+                if scope == "each" {
+                    (0, mb * 1_000_000)
+                } else {
+                    (mb * 1_000_000, 0)
+                }
+            };
+            let old = s.settings.recipe();
+            let profile = &mut s.settings.profile;
+            profile.limits.total = total;
+            profile.limits.per_file = each;
+            profile.limits.headroom = 0;
+            profile.limits.binary = false;
+            profile.name = "Custom".into();
+            let recipe = s.settings.recipe();
+            s.queue.update_pending_limits(&old, &recipe);
+            s.save_settings(tx);
+            s.checkpoint();
+        });
+    }
+
     pub fn preset_menu(&mut self, tx: &mut Tx) {
         let Some(e) = self.editor.as_ref() else {
             return;
@@ -430,6 +492,9 @@ impl State {
             self.queue.automatic(self.settings.automatic);
         }
         let recipe = self.settings.recipe();
+        if how == Apply::Save && old.profile.limits != self.settings.profile.limits {
+            self.queue.update_pending_limits(&old.recipe(), &recipe);
+        }
         let mut pending = false;
         for row in &mut self.queue.items {
             if row.locked {

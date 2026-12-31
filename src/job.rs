@@ -70,6 +70,10 @@ pub struct Output {
 }
 
 impl Output {
+    pub fn needs_review(&self) -> bool {
+        self.info.starts_with("Detail risk") || self.info.contains("Check detail")
+    }
+
     pub fn verify(&self) -> Result<(), String> {
         self.stamp.ok_or(READ_ERROR)?.check(&self.path)
     }
@@ -343,6 +347,37 @@ pub fn run(src: &Source, cancel: &Cancellation, recipe: &Recipe) -> Result<Prepa
     if cancel.stopped() {
         return Err(WORKER_ERROR.into());
     }
+    let lossless = recipe.quality == Quality::Lossless;
+    if lossless && recipe.requires_output(&ext) {
+        return Err("Lossless cannot apply edits. Choose Smart or clear edits.".into());
+    }
+    if lossless && ext != "png" {
+        // Even a TIFF clipboard conversion can discard color depth. Use the
+        // verified source directly for formats without a lossless optimizer.
+        let bytes = path.metadata().map_err(|_| READ_ERROR)?.len() as usize;
+        if bytes == 0 {
+            return Err("Empty file".into());
+        }
+        if recipe.target > 0 && bytes > recipe.target {
+            return Err(format!(
+                "Lossless needs {}. Try Smart.",
+                recipe.batch_limits.display(bytes)
+            ));
+        }
+        return Ok(Prepared {
+            output: Output {
+                stamp: src.stamp,
+                before: bytes,
+                after: bytes,
+                info: "Original kept".into(),
+                path: path.clone(),
+                temporary: None,
+            },
+            staging: None,
+            _scratch: None,
+            thumbnail: vec![0; PREVIEW_BYTES],
+        });
+    }
     if (ext == "png" || src.tiff) && !recipe.requires_output(&ext) {
         let input = read_limited(File::open(path).map_err(|_| READ_ERROR)?)?;
         let result = compress(&input, src.tiff, cancel, recipe.quality)?;
@@ -384,6 +419,12 @@ pub fn run(src: &Source, cancel: &Cancellation, recipe: &Recipe) -> Result<Prepa
             )?;
             prepared.output.info = "Lossless PNG".into();
             return Ok(prepared);
+        }
+        if lossless {
+            return Err(format!(
+                "Lossless needs {}. Try Smart.",
+                recipe.batch_limits.display(data.len())
+            ));
         }
         if !recipe.allow_resize {
             return Err("PNG exceeds limit. Allow resize or choose WebP.".into());

@@ -114,11 +114,16 @@ pub fn optimize(
     if let Some(pixels) = preview {
         *pixels = original.thumbnail();
     }
-    let options = oxipng::Options::from_preset(if quality == crate::settings::Quality::Small {
-        3
-    } else {
-        1
-    });
+    let options = oxipng::Options::from_preset(
+        if matches!(
+            quality,
+            crate::settings::Quality::Small | crate::settings::Quality::Aggressive
+        ) {
+            3
+        } else {
+            1
+        },
+    );
     let candidate = oxipng::optimize_from_memory(input, &options)
         .map_err(|_| "Couldn't optimize this PNG. Original kept.")?;
     if candidate.len() >= input.len() {

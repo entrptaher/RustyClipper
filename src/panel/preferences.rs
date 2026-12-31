@@ -380,13 +380,16 @@ fn export(e: &Editor, p: &Palette) -> El {
     let audio = job::AUDIO.contains(&ext);
     let image = !movie && !audio && ext != "pdf";
     let detail = match r.quality {
+        Quality::Smart => "Adapt to the content and check compressed images",
+        Quality::Lossless => "Verify PNG pixels and keep other originals",
+        Quality::Aggressive => "Prefer smaller files even if detail is lost",
         Quality::High => "Photo quality 90 · Full-size video · PDF 300 dpi",
         Quality::Balanced => "Photo quality 78 · Up to 1080p · PDF 180 dpi",
         Quality::Small => "Photo quality 60 · Up to 720p · PDF 110 dpi",
     };
     let mut body = col().w_full().child(line(
-        "Quality",
-        picker("quality", "Compression quality", r.quality.label(), p)
+        "Compression mode",
+        picker("quality", "Compression mode", r.quality.label(), p)
             .help(detail)
             .on_press(State::quality_menu),
         p,
@@ -408,9 +411,13 @@ fn export(e: &Editor, p: &Palette) -> El {
     if image {
         body = body
             .child(line("Image format", format_picker(e, p), p))
-            .child(toggle("smart", "Smart image quality", r.smart, p, |e| {
-                e.draft.profile.recipe.smart = !e.draft.profile.recipe.smart
-            }));
+            .child(toggle(
+                "smart",
+                "Protect text and graphics",
+                r.smart,
+                p,
+                |e| e.draft.profile.recipe.smart = !e.draft.profile.recipe.smart,
+            ));
     }
     if movie || image {
         body = body

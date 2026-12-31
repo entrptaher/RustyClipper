@@ -1,6 +1,20 @@
 # RustyClipper in the browser
 
-Open `index.html` directly for local use. Pick files, enter a limit in decimal MB and compress. The page keeps working without internet. Save results before closing the tab.
+Open `index.html` directly, choose your files and press **Compress**. Smart starts with no size limit. Processing works offline. Save results before closing the tab.
+
+## Pick a mode
+
+- **Smart** checks 25 patches of the original against each decoded WebP candidate. It tries quality 74, 85 and 94 in order until the mean absolute difference across sampled RGBA channels is at most 3 on a 0–255 scale. If the original fits and a candidate is larger or all fail this check, the app keeps the original. Sampling can miss fine detail. Use the comparison slider before sharing.
+- **Lossless** tries to repack PNG scanlines with the browser’s built-in deflate support, preserving the original pixel data, palette, transparency and metadata. Other files stay byte-for-byte unchanged. A limit too small for that result fails without silently switching modes. Original metadata may include location data.
+- **Aggressive** starts at WebP quality 58 and gives video and audio lower bitrate targets. Actual savings depend on the content.
+
+**Image format and quality** lets you override Auto with WebP, JPEG or PNG. Choosing WebP or JPEG exposes the manual quality slider instead of Smart sampling. Changing modes resets the format to Auto. The browser uses real-time WebM recording for video. Check the audio and picture before sending.
+
+## Optional size limits
+
+Choose Chat (10 MB), Email (20 MB), Upload (100 MB) or enter a custom limit between 0.001 and 256 decimal MB. The presets are editable examples. Select **Entire batch**, **Each file** or **Both** for separate caps. A ZIP can add overhead to the combined total. Resizing requires opting in and is unavailable in Lossless mode.
+
+A tight cap can force a lower image quality than Smart would choose. The app then shows an approximate alternative size based on the tested bytes. Video advice uses actual clip duration and dimensions to estimate a target with room for audio. It cannot predict visual quality or the receiving service’s rules. The tray still accepts at most 32 files or 256 MB of inputs, even with no output cap.
 
 ## Installable edition
 
@@ -13,6 +27,8 @@ Installation depends on [browser support and the secure origin](https://develope
 From the repository root, with Node and Playwright Core already available, run `node tests/browser.mjs`. Set `PLAYWRIGHT_CORE` to the absolute module entry point and `CHROME_BIN` to the browser executable if they are outside the default locations.
 
 The test opens a temporary loopback host for the worker and closes it on exit. It checks 320 and 390 pixel touch layouts with a simulated share sheet, offline reload, the cache allowlist, cancellation, size limits, and a 1280 pixel local-file download fallback. It uses generated screenshots. Test real sharing on a physical device before release.
+
+Run `node tests/browser-modes.mjs` with Node 22+, Playwright Core and FFmpeg with VP8 support to check the presets, scope changes, sampled Smart output, PNG scanline and metadata preservation, video advice and Lossless fallback. Generated fixtures stay in a temporary directory.
 
 ## Batch performance
 

@@ -163,8 +163,8 @@ fn tool() -> Value {
                 },
                 "quality": {
                     "type": "string",
-                    "enum": ["high", "balanced", "small"],
-                    "description": "Defaults to balanced.",
+                    "enum": ["smart", "lossless", "aggressive", "high", "balanced", "small"],
+                    "description": "Smart adapts to content. Lossless optimizes PNGs and keeps other originals. Aggressive prioritizes smaller files.",
                 },
                 "format": {
                     "type": "string",

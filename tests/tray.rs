@@ -68,13 +68,16 @@ fn settings_switch_to_manual_and_allow_a_mixed_batch() {
         {"t":1.30,"type":"tap","key":"auto"},
         {"t":1.55,"type":"tap","key":"export"},
         {"t":1.80,"type":"tap","key":"quality"},
-        {"t":2.00,"type":"menu-pick","id":"small"},
+        {"t":2.00,"type":"menu-pick","id":"aggressive"},
         {"t":2.22,"type":"tap","key":"done"},
         {"t":2.8,"drop_files":{"paths":["paper.pdf","movie.mov","photo.jpg"],"key":"tray"}}
     ]"#,
     );
     assert!(tree.contains("Compress 3"));
-    assert_eq!(tree.matches(r#""text": "Queued  ·  Smaller""#).count(), 3);
+    assert_eq!(
+        tree.matches(r#""text": "Queued  ·  Aggressive""#).count(),
+        3
+    );
     assert!(!tree.contains("Compressing…"));
 }
 
@@ -88,11 +91,11 @@ fn settings_changes_are_reflected_in_the_tray() {
         {"t":1.30,"type":"tap","key":"watch"},
         {"t":1.55,"type":"tap","key":"export"},
         {"t":1.80,"type":"tap","key":"quality"},
-        {"t":2.00,"type":"menu-pick","id":"small"},
+        {"t":2.00,"type":"menu-pick","id":"aggressive"},
         {"t":2.22,"type":"tap","key":"done"}
     ]"#,
     );
-    assert!(tree.contains("Smaller"));
+    assert!(tree.contains(r#""text": "Aggressive""#));
     assert!(tree.contains("Auto-compress"));
 }
 
@@ -118,6 +121,7 @@ fn command_m_preserves_an_unfinished_settings_draft() {
         r#"[
         {"t":0.02,"type":"tap","key":"drop"},
         {"t":0.70,"type":"tap","key":"limits"},
+        {"t":0.82,"type":"menu-pick","id":"custom"},
         {"t":0.96,"type":"tap","key":"total"},
         {"t":1.12,"type":"type","text":"2.5"},
         {"t":1.53,"type":"key","cmd":true,"name":"m"},
@@ -168,6 +172,7 @@ fn editing_limits_across_tabs_keeps_one_draft() {
         r#"[
         {"t":0.02,"type":"tap","key":"drop"},
         {"t":0.70,"type":"tap","key":"limits"},
+        {"t":0.82,"type":"menu-pick","id":"custom"},
         {"t":1.02,"type":"tap","key":"total"},
         {"t":1.28,"type":"type","text":"2.5"},
         {"t":1.58,"type":"tap","key":"automation"},
@@ -192,11 +197,18 @@ fn cancel_discards_all_sections_and_never_registers_login() {
         {"t":1.45,"type":"tap","key":"auto"},
         {"t":1.7,"type":"tap","key":"export"},
         {"t":2.0,"type":"tap","key":"quality"},
-        {"t":2.2,"type":"menu-pick","id":"small"},
+        {"t":2.2,"type":"menu-pick","id":"aggressive"},
         {"t":2.45,"type":"tap","key":"cancel-editor"}
     ]"#,
     );
-    assert!(tree.contains("Balanced"));
-    assert!(!tree.contains("Smaller"));
+    assert!(tree.contains(r#""text": "Smart""#));
+    assert!(!tree.contains(r#""text": "Aggressive""#));
     assert!(!tree.contains("Queue paused"));
+}
+
+#[test]
+fn a_new_tray_starts_smart_without_a_size_requirement() {
+    let tree = render(r#"[{"t":0.02,"type":"tap","key":"drop"}]"#);
+    assert!(tree.contains(r#""text": "Smart""#));
+    assert!(tree.contains(r#""text": "No limit""#));
 }

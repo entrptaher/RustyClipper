@@ -9,17 +9,24 @@ use std::{
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Quality {
-    High,
     #[default]
+    Smart,
+    Lossless,
+    Aggressive,
+    // Explicit legacy command-line levels retain their original encoding policy.
+    High,
     Balanced,
     Small,
 }
 
 impl Quality {
-    pub const ALL: [Self; 3] = [Self::High, Self::Balanced, Self::Small];
+    pub const ALL: [Self; 3] = [Self::Smart, Self::Lossless, Self::Aggressive];
 
     pub fn argument(self) -> &'static str {
         match self {
+            Self::Smart => "smart",
+            Self::Lossless => "lossless",
+            Self::Aggressive => "aggressive",
             Self::High => "high",
             Self::Balanced => "balanced",
             Self::Small => "small",
@@ -28,9 +35,20 @@ impl Quality {
 
     pub fn label(self) -> &'static str {
         match self {
+            Self::Smart => "Smart",
+            Self::Lossless => "Lossless",
+            Self::Aggressive => "Aggressive",
             Self::High => "High quality",
             Self::Balanced => "Balanced",
             Self::Small => "Smaller",
+        }
+    }
+
+    fn tray_mode(self) -> Self {
+        match self {
+            Self::Balanced | Self::High => Self::Smart,
+            Self::Small => Self::Aggressive,
+            mode => mode,
         }
     }
 
@@ -38,7 +56,10 @@ impl Quality {
         match value {
             "high" => Self::High,
             "small" => Self::Small,
-            _ => Self::Balanced,
+            "balanced" => Self::Balanced,
+            "lossless" => Self::Lossless,
+            "aggressive" => Self::Aggressive,
+            _ => Self::Smart,
         }
     }
 }
@@ -119,7 +140,12 @@ impl Settings {
     }
 
     fn parse(data: &str) -> Self {
-        if let Ok(s) = serde_json::from_str(data) {
+        if let Ok(mut s) = serde_json::from_str::<Self>(data) {
+            s.quality = s.quality.tray_mode();
+            s.profile.recipe.quality = s.quality;
+            for preset in &mut s.presets {
+                preset.recipe.quality = preset.recipe.quality.tray_mode();
+            }
             return s;
         }
         let mut s = Self::default();
@@ -129,10 +155,11 @@ impl Settings {
                 "collect" => s.collect = value == "true",
                 "copy_back" => s.copy_back = value == "true",
                 "motion" => s.motion = value == "true",
-                "quality" => s.quality = Quality::parse(value),
+                "quality" => s.quality = Quality::parse(value).tray_mode(),
                 _ => {}
             }
         }
+        s.profile.recipe.quality = s.quality;
         s
     }
 
@@ -211,9 +238,35 @@ fn imports_preferences_once_and_respects_the_recovery_switch() {
 fn roundtrip_preserves_manual_mode_and_handles_unknown_settings() {
     let settings = Settings {
         automatic: false,
-        quality: Quality::Small,
+        quality: Quality::Aggressive,
+        profile: Profile {
+            recipe: Recipe {
+                quality: Quality::Aggressive,
+                smart: true,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
         ..Default::default()
     };
     assert_eq!(Settings::parse(&settings.serialize()), settings);
     assert!(!Settings::parse("collect=invalid\nfuture=anything").collect);
+}
+
+#[test]
+fn defaults_and_existing_profiles_choose_modes_without_resetting_limits() {
+    let fresh = Settings::default();
+    assert_eq!(fresh.quality, Quality::Smart);
+    assert_eq!(
+        fresh.recipe().batch_limits,
+        crate::policy::Limits::default()
+    );
+    assert!(fresh.automatic);
+    let old = Settings::parse(
+        r#"{"quality":"balanced","profile":{"limits":{"total":1234567}},"presets":[{"recipe":{"quality":"small"}}]}"#,
+    );
+    assert_eq!(old.recipe().quality, Quality::Smart);
+    assert_eq!(old.profile.limits.total, 1234567);
+    assert_eq!(old.presets[0].recipe.quality, Quality::Aggressive);
+    assert_eq!(Settings::parse("quality=high").quality, Quality::Smart);
 }

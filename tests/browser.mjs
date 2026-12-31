@@ -58,6 +58,7 @@ try {
     if (process.env.SNAP_DIR) await page.screenshot({ path: process.env.SNAP_DIR + '/' + width + '.png', fullPage: true });
     await page.setInputFiles('#picker', ['ready.png', 'drop-zone.png'].map((f) =>
       fileURLToPath(new URL('../assets/media/' + f, import.meta.url))));
+    await page.selectOption('#preset', 'custom');
     await page.fill('#total', '0.15');
     await page.click('#start');
     await page.waitForSelector('#download:visible');

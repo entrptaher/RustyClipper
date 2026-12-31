@@ -497,6 +497,12 @@ fn entry(item: &Item, p: &Palette, phase: f32) -> El {
             } else {
                 format!("{} · Converted", scale(out.after))
             };
+            let risk = out.needs_review();
+            if out.info.starts_with("Detail risk") {
+                detail = out.info.clone();
+            } else if out.info.contains("Check detail") {
+                detail = format!("{} · Check detail", scale(out.after));
+            }
             if item.used {
                 detail.push_str(" · Used");
             }
@@ -509,7 +515,7 @@ fn entry(item: &Item, p: &Palette, phase: f32) -> El {
             if item.is_watch {
                 detail.push_str(" · Folder");
             }
-            (name, detail, CHECK, p.muted)
+            (name, detail, CHECK, if risk { p.accent } else { p.muted })
         }
     };
     let mut thumb = button(format!("preview-{id}"), "Preview or compare", p)
@@ -520,7 +526,12 @@ fn entry(item: &Item, p: &Palette, phase: f32) -> El {
         .help("Compare with original · Space")
         .on_press(move |s: &mut State, tx: &mut Tx| s.preview_file(id, tx));
     thumb = match &item.phase {
-        Phase::Ready(_, pixels) => thumb.pixels(pixels),
+        Phase::Ready(o, pixels)
+            if item.recipe.quality != crate::settings::Quality::Lossless
+                || o.info == "Lossless PNG" =>
+        {
+            thumb.pixels(pixels)
+        }
         _ => thumb.child(glyph(icon, color)),
     };
     if let Phase::Running(token) = &item.phase {
@@ -751,7 +762,6 @@ fn switch(key: &'static str, label: &'static str, enabled: bool, p: &Palette) ->
 }
 
 fn compression(s: &State, p: &Palette) -> El {
-    let held = s.queue.held();
     let toggle = switch("pause", "Auto-compress", s.settings.automatic, p)
         .child(text("Auto-compress").font(LABEL).color(p.ink))
         .help("Off holds new files until you press Compress")
@@ -764,59 +774,50 @@ fn compression(s: &State, p: &Palette) -> El {
         .child(toggle)
         .child(el().grow(1.));
     let limits = &s.settings.profile.limits;
-    let mut label = if limits.combined() > 0 {
-        format!("{} total", limits.display(limits.combined()))
-    } else if limits.each() > 0 {
-        format!("{} each", limits.display(limits.each()))
-    } else {
-        "Set limit".into()
+    let display = |bytes| {
+        if !limits.binary && bytes % 1_000_000usize == 0 {
+            format!("{} MB", bytes / 1_000_000usize)
+        } else {
+            limits.display(bytes)
+        }
     };
-    if s.settings.profile.name != "Custom" {
-        label = s.settings.profile.name.clone();
-    }
+    let label = if limits.combined() > 0 && limits.each() > 0 {
+        "Both limits".into()
+    } else if limits.combined() > 0 {
+        format!("{} total", display(limits.combined()))
+    } else if limits.each() > 0 {
+        format!("{} each", display(limits.each()))
+    } else {
+        "No limit".into()
+    };
+
     bar = bar.child(
-        button("limits", "Destination and size limits", p)
+        button("limits", "Optional size limit", p)
             .h(28.)
             .px(8.)
             .fill(p.soft)
             .child(
                 text(label)
-                    .max_w(if held > 0 { 54. } else { 110. })
+                    .max_w(129.)
                     .truncate()
                     .font(SMALL)
                     .color(p.accent),
             )
-            .on_press(|s: &mut State, tx: &mut Tx| s.edit_page(crate::editor::Page::Limits, tx)),
+            .help("Optional limit for the selection or each file")
+            .on_press(State::limit_menu),
     );
     bar = bar.child(
-        preferences::picker(
-            "quality",
-            "Compression quality",
-            s.settings.quality.label(),
-            p,
-        )
-        .help("Quality for new files and selected waiting files")
-        .on_press(State::quality_menu),
+        preferences::picker("quality", "Compression mode", s.settings.quality.label(), p)
+            .help(
+                "Smart adapts to content. Lossless keeps original quality. Aggressive favors size.",
+            )
+            .on_press(State::quality_menu),
     );
-    if held > 0 {
-        bar = bar.child(
-            button("compress", "Compress waiting files", p)
-                .h(29.)
-                .px(9.)
-                .fill(p.button)
-                .hover(p.button.mix(Color::WHITE, 0.12))
-                .child(
-                    text(format!("Compress {held}"))
-                        .font(LABEL)
-                        .color(Color::WHITE),
-                )
-                .on_press(State::compress_now),
-        );
-    }
     bar
 }
 
 fn footer(s: &State, p: &Palette) -> El {
+    let held = s.queue.held();
     let ready = s.queue.ready().count();
     let selected = s.queue.selected().count();
     let ids = s.queue.ids(false);
@@ -825,6 +826,7 @@ fn footer(s: &State, p: &Palette) -> El {
         .clipboard_pause
         .is_some_and(|t| t > std::time::Instant::now());
     let mut bar = row()
+        .key("tray-footer")
         .h(60.)
         .w_full()
         .gap(6.)
@@ -924,13 +926,28 @@ fn footer(s: &State, p: &Palette) -> El {
                     .on_press(|s: &mut State, tx: &mut Tx| s.copy(None, None, tx)),
             );
         }
-    } else if s.queue.can_restore() {
+    } else if held == 0 && s.queue.can_restore() {
         bar = bar.child(
             button("undo", "Undo clear", p)
                 .h(29.)
                 .px(8.)
                 .child(text("Undo remove  ⌘Z").font(SMALL).color(p.accent))
                 .on_press(State::restore),
+        );
+    }
+    if held > 0 {
+        bar = bar.child(
+            button("compress", "Compress waiting files", p)
+                .h(33.)
+                .px(9.)
+                .fill(p.button)
+                .hover(p.button.mix(Color::WHITE, 0.12))
+                .child(
+                    text(format!("Compress {held}"))
+                        .font(LABEL)
+                        .color(Color::WHITE),
+                )
+                .on_press(State::compress_now),
         );
     }
     bar

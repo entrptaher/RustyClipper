@@ -310,20 +310,44 @@ mod tests {
         rt.state.queue.items[1].locked = true;
         rt.state.queue.items[2].selected = false;
         tap(&mut rt, "quality");
-        assert_eq!(rt.popup_menu().unwrap().selected_id(), Some("balanced"));
-        rt.resolve_popup(Some("small")).unwrap();
+        assert_eq!(rt.popup_menu().unwrap().selected_id(), Some("smart"));
+        rt.resolve_popup(Some("aggressive")).unwrap();
         rt.frame(0.);
         assert!(rt.state.editor.is_none());
         assert_eq!(rt.state.requested_size, size);
-        assert_eq!(rt.state.settings.recipe().quality, Quality::Small);
+        assert_eq!(rt.state.settings.recipe().quality, Quality::Aggressive);
         let rows = &rt.state.queue.items;
-        assert_eq!(rows[0].recipe.quality, Quality::Small);
-        assert_eq!(rows[1].recipe.quality, Quality::Balanced);
-        assert_eq!(rows[2].recipe.quality, Quality::Balanced);
+        assert_eq!(rows[0].recipe.quality, Quality::Aggressive);
+        assert_eq!(rows[1].recipe.quality, Quality::Smart);
+        assert_eq!(rows[2].recipe.quality, Quality::Smart);
         tap(&mut rt, "quality");
-        assert_eq!(rt.popup_menu().unwrap().selected_id(), Some("small"));
+        assert_eq!(rt.popup_menu().unwrap().selected_id(), Some("aggressive"));
         rt.resolve_popup(None).unwrap();
-        assert_eq!(rt.state.settings.quality, Quality::Small);
+        assert_eq!(rt.state.settings.quality, Quality::Aggressive);
+    }
+
+    #[test]
+    fn quick_limits_respect_scope_and_waiting_selection() {
+        let mut rt = tray_with_files(3);
+        rt.state.queue.items[1].locked = true;
+        rt.state.queue.items[2].selected = false;
+        for (choice, total, each) in [
+            ("total-10", 10_000_000, 0),
+            ("each-20", 0, 20_000_000),
+            ("none", 0, 0),
+        ] {
+            tap(&mut rt, "limits");
+            rt.resolve_popup(Some(choice)).unwrap();
+            rt.frame(0.);
+            assert!(rt.state.editor.is_none());
+            let active = rt.state.settings.recipe();
+            assert_eq!((active.batch_limits.total, active.target), (total, each));
+            let rows = &rt.state.queue.items;
+            assert_eq!(rows[0].recipe.batch_limits, active.batch_limits);
+            assert_eq!(rows[0].recipe.target, each);
+            assert_eq!(rows[1].recipe.batch_limits, Default::default());
+            assert_eq!(rows[2].recipe.batch_limits, Default::default());
+        }
     }
 
     #[test]

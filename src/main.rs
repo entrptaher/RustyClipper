@@ -96,7 +96,10 @@ impl State {
             return;
         };
         while let Some((id, source, cancel)) = self.queue.start_next() {
-            let options = self.queue.row(id).unwrap().recipe.clone();
+            let mut options = self.queue.row(id).unwrap().recipe.clone();
+            // No single video can exceed the entire budget. Pass the ceiling
+            // early so an impossible request needn't encode a full movie first.
+            options.prepare_video_target(&source.path);
             let app = app.clone();
             std::thread::spawn(move || {
                 let result = job::run(&source, &cancel, &options);
@@ -227,7 +230,10 @@ impl State {
         self.settings.profile.recipe.quality = quality;
         // Preserve per-file locks, finished results and jobs already encoding.
         for row in &mut self.queue.items {
-            if row.selected && !row.locked && matches!(row.phase, queue::Phase::Waiting) {
+            if row.selected
+                && !row.locked
+                && matches!(row.phase, queue::Phase::Waiting | queue::Phase::Failed(_))
+            {
                 row.recipe.quality = quality;
             }
         }

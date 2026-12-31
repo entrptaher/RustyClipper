@@ -23,6 +23,15 @@ pub struct Recipe {
 }
 
 impl Recipe {
+    pub fn prepare_video_target(&mut self, path: &std::path::Path) {
+        if self.quality == Quality::Smart
+            && self.batch_limits.total != 0
+            && crate::job::MOVIES.contains(&crate::job::extension(path).as_str())
+        {
+            self.target = strictest(self.target, self.batch_limits.combined());
+        }
+    }
+
     pub fn requires_output(&self, ext: &str) -> bool {
         self.strip
             || self.compatible
@@ -108,6 +117,7 @@ impl Default for Profile {
             limits: Limits::default(),
             recipe: Recipe {
                 smart: true,
+                allow_resize: true,
                 ..Default::default()
             },
         }

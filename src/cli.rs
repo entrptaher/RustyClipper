@@ -13,11 +13,12 @@ use std::path::PathBuf;
 const USAGE: &str = "\
 rustyclipper compress [OPTIONS] <FILE>...
 
-Compress files to a size cap with the same engine the menu bar app uses.
+Compress files with optional size limits with the same engine the menu bar app uses.
 
   --max-size <SIZE>   Cap every file. 2000000, 2MB, 500KB or 2MiB
   --total <SIZE>      Cap the whole run. Nothing is written unless all of it fits.
-  --quality <LEVEL>   high, balanced (default) or small
+  --quality <LEVEL>   smart (default), lossless or aggressive
+                      Legacy high, balanced and small remain available
   --format <EXT>      Convert stills to jpg, png, heic, avif, webp or gif
   --max-edge <PX>     Longest side of a still image or video frame
   --strip             Drop location and camera metadata, then verify it is gone
@@ -102,6 +103,7 @@ fn run(options: &Options) -> Result<Outcome, String> {
         } else {
             match Source::capture(Input::Drop(input.clone()), id as u64 + 1) {
                 Ok(source) => {
+                    row.recipe.prepare_video_target(&source.path);
                     row.source = Some(source);
                     // Uncapped writes must publish in argument order, even with duplicate names.
                     if options.recipe.batch_limits.total == 0 {
@@ -376,6 +378,9 @@ fn print(outcome: &Outcome, options: &Options) {
                 }),
             ),
         }
+        if file.error.is_none() && !file.info.is_empty() && file.info != "Original kept" {
+            println!("  {}", file.info);
+        }
     }
     // A byte total over files that never reached disk would be a claim, not a fact.
     if outcome.failure.is_some() {
@@ -569,11 +574,14 @@ fn size(text: &str) -> Result<usize, String> {
 
 fn quality(text: &str) -> Result<Quality, String> {
     match text.to_ascii_lowercase().as_str() {
+        "smart" => Ok(Quality::Smart),
+        "lossless" => Ok(Quality::Lossless),
+        "aggressive" => Ok(Quality::Aggressive),
         "high" => Ok(Quality::High),
         "balanced" => Ok(Quality::Balanced),
         "small" => Ok(Quality::Small),
         _ => Err(format!(
-            "Unknown quality {text}. Use high, balanced or small."
+            "Unknown quality {text}. Use smart, lossless or aggressive."
         )),
     }
 }

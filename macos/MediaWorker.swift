@@ -13,21 +13,26 @@ struct Failure: Error {
 }
 
 enum Quality: String {
-  case high, balanced, small
+  case smart, lossless, aggressive, high, balanced, small
+
+  var aggressiveEncoding: Bool { self == .aggressive || self == .small }
 
   var image: Double {
     switch self {
     case .high: 0.90
-    case .balanced: 0.78
-    case .small: 0.60
+    case .smart, .balanced: 0.78
+    case .small, .aggressive: 0.60
+    case .lossless: 1.0
     }
   }
 
   var video: String {
     switch self {
     case .high: AVAssetExportPresetHighestQuality
-    case .balanced: AVAssetExportPreset1920x1080
+    case .balanced, .smart: AVAssetExportPreset1920x1080
     case .small: AVAssetExportPreset1280x720
+    case .aggressive: AVAssetExportPreset960x540
+    case .lossless: AVAssetExportPresetPassthrough
     }
   }
 }
@@ -287,6 +292,39 @@ enum Quality: String {
     return flat > side * side / 2 && jumps > side * side / 150
   }
 
+  // Draw the same evenly spaced pixels from both decoded, oriented images.
+  // No interpolation: averaging neighbors here would hide compression noise.
+  // This is a bounded numeric error sample, not a perceptual guarantee.
+  func sample(_ image: CGImage) throws -> [UInt8] {
+    let w = min(256, image.width)
+    let h = min(256, image.height)
+    var pixels = [UInt8](repeating: 0, count: w * h * 4)
+    try pixels.withUnsafeMutableBytes { raw in
+      guard let ctx = CGContext(
+        data: raw.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+      else { throw Failure("Image sample unavailable.") }
+      ctx.interpolationQuality = .none
+      ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+    }
+    return pixels
+  }
+
+  func samplePSNR(_ reference: [UInt8], _ image: CGImage, alpha: Bool) throws -> Double {
+    let pixels = try sample(image)
+    let channels = alpha ? 4 : 3
+    var error = 0
+    for i in stride(from: 0, to: pixels.count, by: 4) {
+      for c in 0..<channels {
+        let diff = Int(reference[i + c]) - Int(pixels[i + c])
+        error += diff * diff
+      }
+    }
+    guard error > 0 else { return .infinity }
+    return 10 * log10(Double(pixels.count / 4 * channels * 255 * 255) / Double(error))
+  }
+
   func image() throws -> String {
     let source = try sourceImage()
     guard let type = CGImageSourceGetType(source) as String?,
@@ -318,44 +356,79 @@ enum Quality: String {
     if alpha && ext == "jpg" { throw Failure("JPEG loses transparency. Choose PNG or WebP.") }
     let url = output(ext)
     var q = quality.image
-    let graphic = flag("smart") && (preserve || looksLikeGraphic(image))
+    let graphic = quality != .aggressive && flag("smart") && (preserve || looksLikeGraphic(image))
     if graphic { q = max(q, 0.88) }
     q = max(graphic ? 0.61 : 0.36, q - attempt * 0.105)
-    if ext == "webp" {
-      #if HAS_WEBP
-        try webpEncode(image, q, url)
-      #else
-        throw Failure("WebP encoder missing from this build.")
-      #endif
-    } else {
-      let types = [
-        "heic": UTType.heic.identifier, "avif": "public.avif", "png": UTType.png.identifier,
-        "jpg": UTType.jpeg.identifier,
-      ]
-      guard let id = types[ext],
-        let dest = CGImageDestinationCreateWithURL(url as CFURL, id as CFString, 1, nil)
-      else { throw Failure("Encoder unavailable on this Mac.") }
-      var details: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: q]
-      if !privateCopy {
-        for key in [
-          kCGImagePropertyGPSDictionary, kCGImagePropertyIPTCDictionary,
-          kCGImagePropertyExifDictionary,
-        ] {
-          if let value = meta[key] { details[key] = value }
+    func encode(_ url: URL, quality q: Double) throws -> CGImage {
+      if ext == "webp" {
+        #if HAS_WEBP
+          try webpEncode(image, q, url)
+        #else
+          throw Failure("WebP encoder missing from this build.")
+        #endif
+      } else {
+        let types = [
+          "heic": UTType.heic.identifier, "avif": "public.avif", "png": UTType.png.identifier,
+          "jpg": UTType.jpeg.identifier,
+        ]
+        guard let id = types[ext],
+          let dest = CGImageDestinationCreateWithURL(url as CFURL, id as CFString, 1, nil)
+        else { throw Failure("Encoder unavailable on this Mac.") }
+        var details: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: q]
+        if !privateCopy {
+          for key in [
+            kCGImagePropertyGPSDictionary, kCGImagePropertyIPTCDictionary,
+            kCGImagePropertyExifDictionary,
+          ] {
+            if let value = meta[key] { details[key] = value }
+          }
+        }
+        CGImageDestinationAddImage(dest, image, details as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else { throw Failure("Cannot write this image.") }
+      }
+      guard let check = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+        throw Failure("Encoded image unreadable.")
+      }
+      // Match the source's full-size decode path. Quartz can otherwise
+      // subsample the lazy JPEG at draw time and compare unrelated pixels.
+      let decoded = try bitmap(check, 0, max(image.width, image.height))
+      guard decoded.width == image.width, decoded.height == image.height,
+        !alpha || ![CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains(decoded.alphaInfo)
+      else { throw Failure("Image or transparency check failed.") }
+      if privateCopy { try verifyImageMetadata(check, index: 0) }
+      return decoded
+    }
+
+    var decoded = try encode(url, quality: q)
+    var analysis = ""
+    if quality == .smart && ext != "png" {
+      let reference = try sample(image)
+      var score = try samplePSNR(reference, decoded, alpha: alpha)
+      let goal = graphic ? 38.0 : 34.0
+      let size = try fileSize(url)
+      // Compare at most one extra encode, always from the same source. Leave
+      // the measured cap search in run() in charge if the first try is over.
+      if attempt == 0 && (limit == 0 || size <= limit) && (score < goal || score > goal + 3) {
+        let nextQ = score < goal ? 0.93 : q - 0.1
+        let trial = directory.appendingPathComponent("trial." + ext)
+        defer { try? FileManager.default.removeItem(at: trial) }
+        let alternate = try encode(trial, quality: nextQ)
+        let altSize = try fileSize(trial)
+        let altScore = try samplePSNR(reference, alternate, alpha: alpha)
+        let better = score < goal ? altScore > score : (altScore >= goal && altSize < size)
+        if better && (limit == 0 || altSize <= limit) {
+          try FileManager.default.removeItem(at: url)
+          try FileManager.default.moveItem(at: trial, to: url)
+          decoded = alternate
+          score = altScore
         }
       }
-      CGImageDestinationAddImage(dest, image, details as CFDictionary)
-      guard CGImageDestinationFinalize(dest) else { throw Failure("Cannot write this image.") }
+      analysis = score.isFinite ? String(format: " · Sample PSNR %.1f dB", score) : " · Sample matches"
+      if score < goal { analysis += " · Check detail" }
     }
-    guard let check = CGImageSourceCreateWithURL(url as CFURL, nil),
-      let decoded = CGImageSourceCreateImageAtIndex(check, 0, nil),
-      decoded.width == image.width, decoded.height == image.height,
-      !alpha || ![CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains(decoded.alphaInfo)
-    else { throw Failure("Image or transparency check failed.") }
-    if privateCopy { try verifyImageMetadata(check, index: 0) }
     try preview(decoded)
     let kind = graphic ? " · Graphic" : ""
-    try detail("\(image.width) × \(image.height) · \(ext.uppercased())" + kind)
+    try detail("\(image.width) × \(image.height) · \(ext.uppercased())" + kind + analysis)
     return ext
   }
 
@@ -385,7 +458,7 @@ enum Quality: String {
       "Compression Quality": max(0.35, quality.image - Double(attempt) * 0.10),
       "ImageScaleSettings": [
         "ImageResolution": max(
-          80, (quality == .high ? 300 : (quality == .small ? 110 : 180)) - Int(attempt * 30)),
+          80, (quality == .high ? 300 : (quality.aggressiveEncoding ? 110 : 180)) - Int(attempt * 30)),
         "ImageScaleInterpolate": true, "ImageSizeMin": 0,
       ] as [String: Any],
     ]
@@ -466,7 +539,7 @@ enum Quality: String {
     let first = min(file.length, Int64(start * format.sampleRate))
     let last = min(file.length, Int64(end * format.sampleRate))
     guard last > first else { throw Failure("No audio within trim range.") }
-    let ceiling = (quality == .high ? 128000 : (quality == .small ? 64000 : 96000)) * channels
+    let ceiling = (quality == .high ? 128000 : (quality.aggressiveEncoding ? 64000 : 96000)) * channels
     let budget = limit > 0 ? (Double(limit) - 56_000.0) * 7.76 / (end - start) : Double(ceiling)
     let rate = max(
       32000 * channels, Int(min(Double(ceiling), max(0.0, budget)) * pow(0.80, max(0, attempt - 1)))
@@ -518,6 +591,36 @@ enum Quality: String {
     }
   }
 
+  // Estimate a comfortable per-file budget from the actual clip rather than
+  // treating a particular byte count as a quality setting. The coefficients
+  // are conservative heuristics, not an encoder guarantee or quality score.
+  func suggestedBytes(
+    _ track: AVAssetTrack, seconds: Double, withAudio: Bool, longEdge: Double
+  ) async throws -> Double {
+    let dimensions = try await displaySize(track)
+    let scale = min(1, longEdge / max(dimensions.width, dimensions.height))
+    let fps = Double(try await track.load(.nominalFrameRate))
+    let rate = fps.isFinite && fps > 0 ? min(60, fps) : 30
+    let pixels = dimensions.width * dimensions.height * scale * scale
+    let video = max(160_000, pixels * rate * 0.055)
+    let original = Double(try await track.load(.estimatedDataRate))
+    let capped = original > 0 ? min(video, original) : video
+    let bits = capped + (withAudio ? 96_000 : 0)
+    return bits * seconds / 8 * 1.04 + 4096
+  }
+
+  func suggestedSize(_ bytes: Double) -> String {
+    if bytes < 1_000_000 { return String(format: "%.0f KB", ceil(bytes / 1_000)) }
+    return String(format: "%.0f MB", ceil(bytes / 1_000_000))
+  }
+
+  func videoAlreadyFits() throws -> Bool {
+    guard limit > 0, !privateCopy, !flag("compatible"), !flag("mute"),
+      number("start") == 0, number("end") == 0, number("max_edge") == 0
+    else { return false }
+    return try fileSize(input) <= limit
+  }
+
   func video(audioOnly: Bool) async throws -> String {
     let asset = AVURLAsset(url: input)
     let tracks: [AVAssetTrack]
@@ -550,6 +653,28 @@ enum Quality: String {
       start: CMTime(seconds: start, preferredTimescale: 600),
       end: CMTime(seconds: end, preferredTimescale: 600))
     let mute = flag("mute") && !audioOnly
+    let canResize = flag("allow_resize")
+    let resize = number("max_edge")
+    let keepable = try videoAlreadyFits()
+    var suggested = 0.0
+    var risk = ""
+    if !audioOnly && (quality == .smart || quality == .aggressive) && limit > 0 {
+      let edge = resize > 0 ? resize : (canResize ? 1920 : Double.infinity)
+      suggested = try await suggestedBytes(
+        videos[0], seconds: end - start, withAudio: !mute && !audio.isEmpty, longEdge: edge)
+      if !keepable && Double(limit) < suggested {
+        risk = "Detail risk · Try ~" + suggestedSize(suggested)
+        // Allow Smart to trade resolution for bitrate only when explicitly
+        // enabled. At extreme caps, avoid spending minutes on a ruined export.
+        let floor = canResize
+          ? try await suggestedBytes(videos[0], seconds: end - start,
+              withAudio: !mute && !audio.isEmpty, longEdge: min(edge, 640))
+          : suggested
+        if quality == .smart && Double(limit) < floor * 0.25 {
+          throw Failure("Quality risk · Try ~" + suggestedSize(suggested) + " or trim")
+        }
+      }
+    }
     var source: AVAsset = asset
     if !audioOnly && (mute || privateCopy) {
       let comp = AVMutableComposition()
@@ -574,13 +699,24 @@ enum Quality: String {
       AVAssetExportPreset960x540, AVAssetExportPreset640x480, AVAssetExportPresetLowQuality,
     ]
     var index = steps.firstIndex(of: quality.video) ?? 1
-    let resize = number("max_edge")
+    if quality == .smart && (!canResize || limit == 0 || keepable) && resize == 0 && !audioOnly {
+      let dimensions = try await displaySize(videos[0])
+      if max(dimensions.width, dimensions.height) > 1920 || min(dimensions.width, dimensions.height) > 1080 {
+        index = 0
+      }
+    }
     if resize > 0 && !audioOnly {
       guard resize >= 640 else { throw Failure("Use 640 px or larger for video.") }
       index = max(index, resize >= 1920 ? 1 : resize >= 1280 ? 2 : resize >= 960 ? 3 : 4)
     }
-    if flag("allow_resize") { index = min(steps.count - 1, index + Int(attempt)) }
-    if audioOnly && limit > 0 && attempt > 0 {
+    if canResize {
+      if !risk.isEmpty {
+        if Double(limit) < suggested * 0.35 { index = max(index, 3) }
+        else if Double(limit) < suggested * 0.65 { index = max(index, 2) }
+      }
+      index = min(steps.count - 1, index + Int(attempt))
+    }
+    if audioOnly && (quality == .aggressive || (limit > 0 && attempt > 0)) {
       try self.audio(url, start: start, end: end)
     } else {
       guard
@@ -590,7 +726,9 @@ enum Quality: String {
       else { throw Failure("Export unavailable for this media.") }
       if source === asset { exporter.timeRange = range }
       if privateCopy { exporter.metadata = [] }
-      if limit > 0 && limit < (1 << 40) { exporter.fileLengthLimit = limit }
+      if limit > 0 && limit < (1 << 40) && !(keepable && quality == .smart) {
+        exporter.fileLengthLimit = limit
+      }
       exporter.shouldOptimizeForNetworkUse = true
       exporter.directoryForTemporaryFiles = directory
       let monitor = Task {
@@ -599,7 +737,12 @@ enum Quality: String {
         }
       }
       defer { monitor.cancel() }
-      try await exporter.export(to: url, as: type)
+      do {
+        try await exporter.export(to: url, as: type)
+      } catch {
+        if !risk.isEmpty { throw Failure(risk + " or trim") }
+        throw error
+      }
     }
     let encoded = AVURLAsset(url: url)
     let length = try await encoded.load(.duration).seconds
@@ -659,19 +802,34 @@ enum Quality: String {
         try preview(frame.image)
       }
     }
+    if (quality == .smart || quality == .aggressive) && length > 0 {
+      let bytes = try fileSize(url)
+      details += String(format: " · %.0f kbps", Double(bytes) * 8 / length / 1000)
+      if !audioOnly && limit > 0 && bytes > limit && !keepable && (!canResize || attempt >= 5) {
+        let size = suggestedSize(max(suggested, Double(bytes)))
+        throw Failure("Over limit · Try ~" + size + " or trim")
+      }
+      if !risk.isEmpty { details = risk + " · " + details }
+    }
     try detail(details + (mute ? " · Muted" : ""))
     return ext
   }
 
   mutating func run() async throws -> String {
+    // Lossless PNG optimization and unchanged-file handling live in the Rust
+    // host. An unexpected request here must never fall through to a lossy codec.
+    guard quality != .lossless else {
+      throw Failure("No lossless export for this format. Original kept.")
+    }
     let kind = input.pathExtension.lowercased()
     let movie = ["mp4", "mov", "m4v", "mkv", "webm"].contains(kind)
     let audio = ["wav", "mp3", "flac", "m4a", "aac", "aif", "aiff", "caf"].contains(kind)
     // Video export presets are discrete. For images and PDFs, find a
     // passing interval, then raise quality inside it while measuring
     // actual bytes on disk. Every candidate starts from the source.
+    let fits = (movie && quality == .smart) ? try videoAlreadyFits() : false
     let tries =
-      limit == 0 || (movie && !flag("allow_resize")) || (audio && limit < 65536)
+      limit == 0 || fits || (movie && !flag("allow_resize")) || (audio && limit < 65536)
       ? 1 : (audio ? 3 : 6)
     var lower = 0.0
     var upper: Double?

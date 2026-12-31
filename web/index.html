@@ -264,9 +264,17 @@
     }
     .limits {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      gap: 10px;
+      margin-top: 10px;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
     }
+    .limits.both { grid-template-columns: 1fr 1fr; }
+    .limits.both label:first-child { grid-column: 1 / -1; }
+    .limits input, .limits select { margin-top: 5px; }
+    #modeHelp { display: block; }
+    .controls summary { color: var(--accent); cursor: pointer; font-size: 13px; }
+    .controls summary:focus-visible { outline: 2px solid var(--focus); }
+    #advice { color: var(--accent); margin: 0 0 14px; }
     .limits label {
       min-width: 0;
     }
@@ -673,43 +681,54 @@
         <aside class="panel controls">
           <h2>Compression</h2>
           <fieldset id="prefs">
-            <label class="setting"
-              >Image format<select id="format">
+            <label class="setting">
+              Mode<select id="mode" aria-describedby="modeHelp">
+                <option value="smart">Smart</option>
+                <option value="lossless">Lossless</option>
+                <option value="aggressive">Aggressive</option>
+              </select>
+              <span class="small" id="modeHelp"></span>
+            </label>
+            <label class="setting">
+              Size limit<select id="preset">
+                <option value="">No limit</option>
+                <option value="10">Chat · 10 MB</option>
+                <option value="20">Email · 20 MB</option>
+                <option value="100">Upload · 100 MB</option>
+                <option value="custom">Custom…</option>
+              </select>
+            </label>
+            <div id="caps" hidden>
+              <div class="limits">
+                <label>Apply to<select id="scope">
+                  <option value="total">Entire batch</option>
+                  <option value="each">Each file</option>
+                  <option value="both">Both</option>
+                </select></label>
+                <label id="batchCap">Total MB<input id="total" type="number" inputmode="decimal"
+                    min="0.001" max="256" step="any" placeholder="MB" /></label>
+                <label id="fileCap">MB per file<input id="each" type="number" inputmode="decimal"
+                    min="0.001" max="256" step="any" placeholder="MB" /></label>
+              </div>
+              <p class="small">Presets are examples. Check the receiving app’s limit.</p>
+              <label class="row setting" id="resizeLabel">
+                <input id="resize" type="checkbox" />Allow resizing to fit
+              </label>
+            </div>
+            <details id="advanced">
+              <summary>Image format and quality</summary>
+              <label class="setting">Image format<select id="format">
                 <option value="auto">Auto · Keep smaller original</option>
                 <option value="webp">WebP</option>
                 <option value="jpeg">JPEG</option>
                 <option value="png">PNG</option>
-              </select></label
-            >
-            <label class="setting" id="qlabel"
-              ><span class="row spread">Image quality <b id="qnumber">84</b></span
-              ><input id="quality" type="range" min="40" max="98" value="84"
-            /></label>
-            <div class="limits">
-              <label
-                >Per file, MB<input
-                  id="each"
-                  type="number"
-                  inputmode="decimal"
-                  min="0.001"
-                  max="256"
-                  step="any"
-                  placeholder="No cap" /></label
-              ><label
-                >Batch total, MB<input
-                  id="total"
-                  type="number"
-                  inputmode="decimal"
-                  min="0.001"
-                  max="256"
-                  step="any"
-                  placeholder="No cap"
-              /></label>
-            </div>
-            <p class="small">1 MB = 1,000,000 bytes</p>
-            <label class="row setting" style="display: flex"
-              ><input id="resize" type="checkbox" />Allow resizing to fit</label
-            >
+              </select></label>
+              <label class="setting" id="qlabel">
+                <span class="row spread">Image quality <b id="qnumber">84</b></span>
+                <input id="quality" type="range" min="40" max="98" value="84" />
+              </label>
+              <p class="small" id="formatHelp">Choose WebP or JPEG to set quality manually.</p>
+            </details>
             <p id="videoHelp" class="small" hidden>
               Videos use real-time WebM recording. Keep this tab visible and review the audio before
               sharing. Smaller originals are kept. Bitrate alone cannot shrink a WebM, so a clip that
@@ -720,6 +739,7 @@
           <div id="totals"><span id="count">Nothing selected</span><strong id="amount">0 B</strong></div>
           <div class="meter" hidden><div id="line"></div></div>
           <p id="feedback" role="status" aria-live="polite">Choose a batch to begin.</p>
+          <p id="advice" class="small" role="status" hidden></p>
           <div class="stack">
             <button class="primary" id="start" disabled>Compress</button>
             <button id="stop" hidden>Cancel all</button>
@@ -738,7 +758,7 @@
       'use strict';
       if (matchMedia('(pointer: coarse)').matches) {
         document.querySelector('.drop h2').textContent = 'Shrink photos and videos';
-        document.querySelector('.drop p').textContent = 'Choose a batch and set one size limit.';
+        document.querySelector('.drop p').textContent = 'Choose photos or videos to shrink on this device.';
       }
       if (isSecureContext && location.protocol !== 'file:') {
         const manifest = document.createElement('link');
@@ -757,7 +777,7 @@
       const chosen = () => items.filter((i) => i.selected);
       const current = () =>
         JSON.stringify(
-          ['format', 'quality', 'resize'].map((k) => (k === 'resize' ? $(k).checked : $(k).value)),
+          ['mode', 'format', 'quality', 'resize'].map((k) => (k === 'resize' ? $(k).checked : $(k).value)),
         );
       const available = (i) => i.result && i.recipe === current() && i.result.size <= mb('each');
       const safeName = (name) =>
@@ -870,7 +890,33 @@
         render();
         $('choose').focus();
       };
-      $('prefs').oninput = () => {
+      const modeHints = {
+        smart: 'Checks image detail and adjusts video bitrate for each clip.',
+        lossless: 'Repack PNGs without changing their pixels. Keep other originals, including metadata.',
+        aggressive: 'Aim for smaller files. Fine detail may soften.',
+      };
+      $('prefs').oninput = ({ target }) => {
+        const mode = $('mode').value, scope = $('scope').value;
+        if (target === $('mode')) {
+          $('format').value = 'auto';
+          $('quality').value = mode === 'aggressive' ? '58' : '84';
+          if (mode === 'lossless') $('resize').checked = false;
+        }
+        if (target === $('scope') || target === $('preset')) {
+          const preset = $('preset').value;
+          const amount = target === $('scope') ? $('total').value || $('each').value
+            : preset === 'custom' ? '' : preset;
+          for (const id of ['total', 'each']) {
+            if (scope !== 'both' && scope !== id) $(id).value = '';
+            else if (target === $('preset') || !$(id).value) $(id).value = amount;
+          }
+          if (!$('preset').value) $('resize').checked = false;
+        }
+        if (target === $('total') || target === $('each')) $('preset').value = 'custom';
+        for (const i of items) {
+          i.warning = '';
+          if (i.error) { i.error = false; i.status = ''; }
+        }
         note();
         render();
       };
@@ -950,6 +996,33 @@
           bundle = null;
         }
       }
+      // Advisory only. This is a bitrate estimate, not an upload guarantee.
+      function videoAdvice(i, limit) {
+        if (!i.seconds || !Number.isFinite(limit) || limit >= i.file.size) return '';
+        const recommendation = Math.min(i.file.size, i.seconds * (96000 + Math.max(200000, i.area * 0.6)) / 7);
+        return limit < recommendation
+          ? 'Fine detail may be lost over ' + Math.ceil(i.seconds) +
+            ' s. Try about ' + size(Math.ceil(recommendation)) + ' for this clip or trim it.'
+          : '';
+      }
+      function advice(batch = chosen()) {
+        const lossless = $('mode').value === 'lossless';
+        const limits = budgets(batch, mb('each'), mb('total'));
+        let warning = '';
+        for (const i of batch) {
+          let text = '';
+          if (i.warning && (available(i) || i.pending || i.error)) text = i.warning;
+          else if (lossless && !/\.png$/i.test(i.file.name) && i.file.size > limits.get(i))
+            text = 'The original is larger than this limit. Raise it or choose Smart.';
+          else if (!lossless && i.video) text = videoAdvice(i, limits.get(i));
+          if (text) {
+            warning = i.file.name + ' · ' + text;
+            break;
+          }
+        }
+        $('advice').hidden = !warning;
+        $('advice').textContent = warning;
+      }
       function render() {
         freeBundle();
         const batch = chosen(),
@@ -960,9 +1033,20 @@
         $('all').checked = count === items.length;
         $('all').indeterminate = count > 0 && count < items.length;
         for (const id of ['prefs', 'all', 'add', 'clear']) $(id).disabled = active;
-        $('qlabel').hidden = $('format').value === 'png';
+        const mode = $('mode').value, noLoss = mode === 'lossless', capped = !!$('preset').value;
+        $('modeHelp').textContent = modeHints[mode];
+        $('caps').hidden = !capped;
+        $('caps').querySelector('.limits').classList.toggle('both', $('scope').value === 'both');
+        $('batchCap').hidden = $('scope').value === 'each';
+        $('fileCap').hidden = $('scope').value === 'total';
+        $('each').required = capped && !$('fileCap').hidden;
+        $('total').required = capped && !$('batchCap').hidden;
+        $('advanced').hidden = noLoss;
+        $('resizeLabel').hidden = noLoss;
+        $('qlabel').hidden = !['jpeg', 'webp'].includes($('format').value);
+        $('formatHelp').hidden = !$('qlabel').hidden;
         $('qnumber').textContent = $('quality').value;
-        $('videoHelp').hidden = !batch.some((i) => i.video);
+        $('videoHelp').hidden = noLoss || !batch.some((i) => i.video);
         $('list').replaceChildren();
         preview();
         for (const i of items) {
@@ -994,7 +1078,14 @@
             create('span', 'name', name),
             create('small', i.error ? 'error' : '', size(i.file.size) + ' · ' + msg),
           );
-          inspect.append(media(i, i.url), info);
+          const thumb = media(i, i.url);
+          if (i.video && !i.seconds) thumb.onloadedmetadata = () => {
+            if (!Number.isFinite(thumb.duration) || !thumb.videoWidth) return;
+            i.seconds = thumb.duration;
+            i.area = thumb.videoWidth * thumb.videoHeight;
+            advice();
+          };
+          inspect.append(thumb, info);
           inspect.title = 'Preview ' + name;
           inspect.onclick = () => {
             focus = i;
@@ -1069,10 +1160,12 @@
                 : complete
                   ? out > total
                     ? size(out - total) + ' over the limit. Compress again.'
-                    : (out < sum ? size(sum - out) + ' saved. ' : '') +
-                      out.toLocaleString() +
-                      ' bytes ready.'
+                    : (out < sum ? size(sum - out) + ' saved (' +
+                      Math.min(99, Math.round(100 * (sum - out) / sum)) + '%). ' : '') +
+                      out.toLocaleString() + ' bytes ready.' +
+                      (done.length === 1 && done[0].sampled ? ' Checked 25 image areas.' : '')
                   : size(sum) + ' before compression.';
+        advice(batch);
         $('line').parentElement.hidden = !valid || !Number.isFinite(total) || !count;
         $('line').style.width = Math.min(100, (100 * (finished ? out : sum)) / total) + '%';
         $('line').className = (finished ? out : sum) > total ? 'over' : '';
@@ -1128,7 +1221,7 @@
           const limit = Math.min(each, Math.floor(remaining / (sorted.length - index)));
           map.set(i, limit);
           const mayKeep =
-            i.video || $('format').value === 'auto' || i.file.type === 'image/' + $('format').value;
+            $('mode').value === 'lossless' || i.video || $('format').value === 'auto' || i.file.type === 'image/' + $('format').value;
           if (Number.isFinite(remaining)) remaining -= mayKeep ? Math.min(i.file.size, limit) : limit;
         }
         return map;
@@ -1197,6 +1290,84 @@
           return false;
         }
       }
+      // Preserve the PNG scanline bytes (including the original bit depth,
+      // palette and alpha) and leave every non-IDAT chunk untouched.
+      async function repackPNG(file, signal) {
+        if (!globalThis.CompressionStream || !globalThis.DecompressionStream) return file;
+        const bytes = await file.arrayBuffer(), d = new DataView(bytes);
+        if (d.byteLength < 33 || d.getUint32(0) !== 0x89504e47 || d.getUint32(4) !== 0x0d0a1a0a) return file;
+        let first = 0, end = 0;
+        const parts = [];
+        for (let n = 8; n + 12 <= d.byteLength;) {
+          const len = d.getUint32(n), type = d.getUint32(n + 4), next = n + 12 + len;
+          if (next > d.byteLength || type === 0x6163544c) return file; // APNG
+          if (type === 0x49444154) {
+            if ((end && n !== end) || parts.length >= 4096) return file;
+            first ||= n;
+            end = next;
+            parts.push(file.slice(n + 8, next - 4));
+          }
+          n = next;
+        }
+        if (!first) return file;
+        let decoded = 0;
+        const bounded = new TransformStream({
+          transform(chunk, out) {
+            check(signal);
+            decoded += chunk.length;
+            if (decoded > 200e6) throw Error('PNG scanlines exceed the safe size.');
+            out.enqueue(chunk);
+          },
+        });
+        const stream = new Blob(parts).stream()
+          .pipeThrough(new DecompressionStream('deflate'), { signal })
+          .pipeThrough(bounded, { signal })
+          .pipeThrough(new CompressionStream('deflate'), { signal });
+        const compressed = await new Response(stream).blob();
+        if (compressed.size + 12 >= end - first) return file;
+        const chunk = new Blob(['IDAT', compressed]);
+        const word = (n) => {
+          const bytes = new DataView(new ArrayBuffer(4));
+          bytes.setUint32(0, n);
+          return bytes;
+        };
+        return new Blob([file.slice(0, first), word(compressed.size), chunk,
+          word(await checksum(chunk, signal)), file.slice(end)], { type: 'image/png' });
+      }
+      async function lossless(i, limit, signal) {
+        let result = i.file;
+        if (/\.png$/i.test(i.file.name)) result = await repackPNG(i.file, signal);
+        if (result.size > limit) {
+          i.warning = 'Lossless needs ' + size(result.size) + ' for this file. Raise the limit or choose Smart.';
+          throw Error('Cannot fit without changing quality.');
+        }
+        return result;
+      }
+      // Compare 25 full-resolution patches. Avoid allocating another full-size
+      // canvas or scaling the samples down, which would hide fine detail.
+      function patches(bitmap) {
+        const c = document.createElement('canvas'),
+          w = Math.min(24, bitmap.width), h = Math.min(24, bitmap.height);
+        c.width = w * 5;
+        c.height = h * 5;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        for (let y = 0; y < 5; y++)
+          for (let x = 0; x < 5; x++)
+            ctx.drawImage(bitmap, Math.round((bitmap.width - w) * x / 4),
+              Math.round((bitmap.height - h) * y / 4), w, h, x * w, y * h, w, h);
+        return ctx.getImageData(0, 0, c.width, c.height).data;
+      }
+      async function sampleError(original, blob) {
+        const bitmap = await createImageBitmap(blob);
+        try {
+          const candidate = patches(bitmap);
+          let delta = 0;
+          for (let j = 0; j < candidate.length; j++) delta += Math.abs(candidate[j] - original[j]);
+          return delta / candidate.length;
+        } finally {
+          bitmap.close();
+        }
+      }
       async function imageEncode(i, limit, signal) {
         await imagePixels(i);
         check(signal);
@@ -1205,7 +1376,8 @@
         const ctx = canvas.getContext('2d', { willReadFrequently: true }),
           format = $('format').value;
         const type = 'image/' + (format === 'auto' ? 'webp' : format),
-          user = Number($('quality').value) / 100;
+          adaptive = $('mode').value === 'smart' && format === 'auto';
+        let user = Number($('quality').value) / 100;
         function encode(q) {
           check(signal);
           return new Promise((ok, no) =>
@@ -1234,7 +1406,28 @@
                   if (rgba[k] !== 255) throw Error('JPEG loses transparency. Choose WebP or PNG.');
               }
             }
-            let blob = await encode(user);
+            let blob;
+            if (adaptive && !pass) {
+              const source = patches(bitmap);
+              for (const q of [0.74, 0.85, 0.94]) {
+                user = q;
+                blob = await encode(q);
+                check(signal);
+                if (blob.size >= i.file.size && i.file.size <= limit) return i.file;
+                if (await sampleError(source, blob) <= 3) {
+                  i.sampled = blob.size <= limit;
+                  break;
+                }
+                if (q === 0.94) {
+                  if (i.file.size <= limit) return i.file;
+                  i.warning = 'Visible changes are possible. Compare with the original before sharing.';
+                }
+              }
+              if (blob.size > limit) {
+                i.warning = 'Extra compression may lose detail. Try about ' +
+                  size(Math.min(blob.size, i.file.size)) + ' for this image.';
+              }
+            } else blob = await encode(user);
             if (
               (format === 'auto' || i.file.type === type) &&
               i.file.size <= limit &&
@@ -1305,13 +1498,19 @@
             v.videoWidth * v.videoHeight > 8294400
           )
             throw Error('Choose a playable clip under 10 minutes and up to 4K.');
+          i.seconds = v.duration;
+          i.area = v.videoWidth * v.videoHeight;
+          advice();
           if (Number.isFinite(limit) && i.file.size <= limit) return i.file;
+          const aggressive = $('mode').value === 'aggressive';
+          const target = aggressive ? Math.min(1.6e6, Math.max(180000, i.area * 0.8))
+            : Math.min(4e6, Math.max(360000, i.area * 2));
           const outW = even(v.videoWidth * scale),
             outH = even(v.videoHeight * scale);
           const videoRate = Math.max(
             90000,
             Math.floor(
-              Math.min(4e6, (Math.min(limit, i.file.size) * 7) / v.duration - 128000) * scale * scale,
+              Math.min(target, (Math.min(limit, i.file.size) * 7) / v.duration - 128000) * scale * scale,
             ),
           );
           check(signal);
@@ -1344,7 +1543,7 @@
           recorder = new MediaRecorder(stream, {
             mimeType: type,
             videoBitsPerSecond: videoRate,
-            audioBitsPerSecond: 96000,
+            audioBitsPerSecond: aggressive ? 64000 : 96000,
           });
           const recording = await new Promise((resolve, reject) => {
             const stop = () => {
@@ -1467,15 +1666,18 @@
           i.output = i.result = null;
           i.pending = true;
           i.status = 'Queued';
+          i.sampled = false;
           i.error = false;
+          i.warning = '';
         }
         async function compress(i, group) {
           i.task = new AbortController();
           const cancel = () => i.task.abort();
           signal.addEventListener('abort', cancel, { once: true });
-          i.status = i.video ? 'Encoding WebM in real time…' : 'Compressing…';
+          const preserve = $('mode').value === 'lossless';
+          i.status = i.video && !preserve ? 'Encoding WebM in real time…' : 'Compressing…';
           try {
-            const result = await (i.video ? movie : imageEncode)(i, limits.get(i), i.task.signal);
+            const result = await (preserve ? lossless : i.video ? movie : imageEncode)(i, limits.get(i), i.task.signal);
             check(i.task.signal);
             if (!result.size || result.size > limits.get(i))
               throw Error('Could not fit the requested limit.');
