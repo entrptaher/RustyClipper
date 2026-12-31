@@ -65,21 +65,33 @@ button[aria-pressed=true]{background:var(--foreground,CanvasText);color:var(--ba
 <span style="width:24.78835%;background:#b3915b"></span>
 </div>
 <div class="legend"><span><i style="background:var(--rust)"></i>PDF 594.3 KB</span><span><i style="background:var(--peer)"></i>MP4 565.0 KB</span><span><i style="background:#b3915b"></i>JPEG 495.8 KB</span></div>
+<p style="margin-top:10px">RustyClipper and BloodyClipper both produced 1,655,068 bytes. The two apps share an engine.</p>
 <hr>
-<h2>RustyClipper browser vs. CompressO 4.3.0</h2>
-<p>Earlier Linux test · Three images and two 8-second clips · One run per setting</p>
-<nav aria-label="Batch settings"><button aria-pressed="true">1 MB per file</button><button aria-pressed="false">Default settings</button></nav>
+<h2>RustyClipper vs. CompressO</h2>
+<p>Three images per run · Original dimensions · No size cap</p>
+<nav aria-label="Test" style="flex-wrap:wrap">
+<button aria-pressed="true">Lossless PNG</button>
+<button aria-pressed="false">PNG with alpha</button>
+<button aria-pressed="false">WebP in Linux</button>
+<button aria-pressed="false">WebP encoders</button>
+</nav>
 <div id="results" aria-live="polite"></div>
-<p>Formats and encoder settings differed. File size alone cannot establish visual quality.</p>
 </main>
 <script>
-const buttons = document.querySelectorAll('button');
+const rows=[{"names": ["RustyClipper web", "CompressO 4.3.0"], "sizes": [5176278, 3450925]}, {"names": ["RustyClipper web", "CompressO 4.3.0"], "sizes": [5176393, 3451024]}, {"names": ["RustyClipper web", "CompressO 4.3.0"], "sizes": [500602, 620526]}, {"names": ["RustyClipper native", "CompressO encoder"], "sizes": [500370, 500370]}];
+const descriptions=[
+ ['Lossless RGB · Linux','CompressO’s PNG files were 33.3% smaller than RustyClipper’s web exports.','All three images decoded to exactly the original pixels in both apps. Neither output included an ICC profile, EXIF or XMP.'],
+ ['Lossless RGBA · Linux','CompressO produced smaller files on all three inputs.','Both apps preserved every decoded pixel, including transparency. The PNG encoders chose different internal representations.'],
+ ['Quality 90 · Linux · Different metadata','The web files were 19.3% smaller.','Chromium added a color profile. CompressO omitted it. The encoded image data also differed, so this is a comparison of the same quality setting, with different output policies.'],
+ ['Quality 90 · Same RGB pixels and no metadata','Three byte-for-byte ties.','This compares the native RustyClipper output with the isolated CompressO WebP encoder. Both use libwebp. It does not measure whole-app speed.']
+];
+const buttons=document.querySelectorAll('button');
 function show(k){
- const values = [[[18.1,43.5],[2.145357,2.624378]],[[18.1,14.8],[4.491824,4.078874]]][k];
  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)));
- document.querySelector('#results').innerHTML='<div class="chart">'+values.map((pair,n)=>
- '<section><small>'+['Elapsed time','Combined output'][n]+'</small>'+pair.map((v,i)=>
- '<div class="line"><span>'+['RustyClipper','CompressO'][i]+'</span><b>'+v.toFixed(n?2:1)+[' s',' MB'][n]+'</b></div><div class="bar '+(i?'peer':'')+'" style="width:'+100*v/[45,4.5][n]+'%"></div>').join('')+'</section>').join('')+'</div><p style="color:inherit;margin-bottom:4px">'+(k?'CompressO finished sooner and wrote fewer bytes at its defaults.':'Both fit all five files. RustyClipper finished 25.4 seconds sooner.')+'</p>';
+ const {names,sizes}=rows[k], max=Math.max(...sizes);
+ const [label,finding,scope]=descriptions[k];
+ document.querySelector('#results').innerHTML='<small>'+label+'</small>'+sizes.map((v,i)=>
+ '<div class="line"><span>'+names[i]+'</span><b>'+v.toLocaleString('en-US')+' B</b></div><div class="bar '+(i?'peer':'')+'" style="width:'+100*v/max+'%"></div>').join('')+'<p style="margin-top:14px;color:inherit">'+finding+'</p><p>'+scope+'</p>';
 }
 buttons.forEach((b,i)=>b.onclick=()=>show(i));show(0);
 </script>

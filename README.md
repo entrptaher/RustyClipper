@@ -9,13 +9,17 @@ RustyClipper starts in **Smart** mode with **No limit**. Drop images, videos, au
 </p>
 
 <p align="center">
-  <a href="assets/media/rustyclipper.mp4">18-second intro</a> ·
+  <a href="assets/media/rustyclipper.mp4">Watch with Bella · 23.8s</a> ·
   <a href="assets/media/hover.mp4">Fold animation</a> ·
   <a href="docs/comparison.md">Compare workflows</a> ·
   <a href="docs/platforms.md">Platform plan</a>
 </p>
 
-**12.51 MB in → 1.66 MB out.** The build 12 demo uses generated files, a 2 MB combined cap and an offscreen Mac capture. An animated drag connects the tray to a separate unsent draft with the three real outputs. The original and final byte counts are in the [test results](docs/comparison.md).
+**12.51 MB in → 1.66 MB out.** Copy a PDF, a video and a photo or let RustyClipper pick up new files in a watched folder. Compression happens on your Mac. Your originals stay where they were. Select the results and drag the floating icon into a draft.
+
+The build 12 demo uses a 2 MB combined limit and a 666,666-byte limit per file. An animated drag connects two offscreen captures using the same files. The sailboat examples show how to share seven seconds of a longer clip without sound and send a photo without its GPS coordinates.
+
+[English captions](assets/media/rustyclipper.vtt) · [Matched WebP comparison](docs/benchmarks/README.md)
 
 ## Choose a starting point
 

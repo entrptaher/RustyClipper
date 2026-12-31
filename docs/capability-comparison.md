@@ -103,12 +103,17 @@ p95 3.705 / p99 5.362 ms, **over the 16.67 ms budget on 2 of 1799 frames**, 471 
 
 The mixed batch also produced the same sizes during the build 12 capture. [Compress](https://apps.apple.com/us/app/compress-photos-video-pdf/id6848313324) documents shared limits for PDFs, photos and videos too.
 
-## 3. Head-to-head: our browser edition vs CompressO 4.3.0 (Linux, same five files)
+## 3. Earlier Linux runs with different settings
 
 This is the only competitor I actually installed and ran. CompressO is AGPL-3.0, bundles FFmpeg,
 pngquant, gifski, jpegoptim and image-codecs, and ships real Linux and Windows builds.
 
-### Uncapped, each tool's own defaults
+The [matched-settings benchmark](benchmarks/README.md) supersedes the following exploratory runs. Their formats, quality policies or metadata differ. Keep these figures only as an archive of observed behavior.
+
+<details>
+<summary>Historical single runs, excluded from the comparison</summary>
+
+### Uncapped runs
 
 | | Ours (q84, format auto) | CompressO (Standard preset) |
 |---|---|---|
@@ -136,7 +141,7 @@ The presets differ. CompressO used quality 50, stripped metadata and retained th
 | **Total out** | **2,145,357** | 2,624,378 |
 | All five under 1,000,000 B | **yes** | **yes** |
 
-Summing the five recorded CompressO rows gives 2,624,378 bytes. The earlier summary understated that by 782 bytes. Both runs fit all five files. The browser finished sooner in this run. Output formats differed and no visual quality score was collected.
+Summing the five recorded CompressO rows gives 2,624,378 bytes. The earlier summary understated that by 782 bytes. Both runs fit all five files. Output formats differed and no visual quality score was collected.
 
 ### The 0.5 MB case
 
@@ -147,6 +152,8 @@ Summing the five recorded CompressO rows gives 2,624,378 bytes. The earlier summ
 | Batch-total cap | Supported | No equivalent in the tested CLI schema |
 
 Only the browser run exercised a 0.5 MB video target. CompressO 4.3.0 required at least 1 MB in its video schema.
+
+</details>
 
 ### CompressO capabilities, from its own JSON schema (VERIFIED)
 

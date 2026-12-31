@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "mediaType": "image",
+  "settings": {
+    "format": "webp",
+    "compression": { "mode": "quality", "quality": 90 },
+    "stripMetadata": true,
+    "image": { "resolution": null, "transform": null, "hdr": null },
+    "svg": { "scale": 1, "tracing": null }
+  },
+  "output": null
+}

@@ -15,7 +15,7 @@ RustyClipper processed a two-page PDF, a MOV and a JPEG with a **2,000,000-byte 
 | Photo | 1,038,753 B | 495,767 B | JPEG |
 | **Total** | **12,509,746 B** | **1,655,068 B** | **344,932 B spare** |
 
-[Watch the handoff](../assets/media/rustyclipper.mp4) · [See the resulting tray](../assets/media/ready.png) · [Run the batch test](../tests/check-batch.sh)
+[Watch the handoff](../assets/media/rustyclipper.mp4) · [See the current Smart tray](../assets/media/ready.png) · [Run the current batch test](../tests/check-batch.sh)
 
 All three files reached an offline draft in a separate browser test. The cursor in the film illustrates the transition between captures. The test stops before sending anything. The figures measure file bytes. A mail service can count additional encoding overhead.
 
@@ -33,17 +33,29 @@ The links in this table lead to product documentation. A missing claim in a prod
 | Repeatedly drop a folder of mixed media | [SqueezeBar](https://github.com/MrBunUniverse/SqueezeBar) offers folder watching, paste and a shake-to-summon target. | Use a watched folder or manual queue. A background arrival stays outside the active selection. |
 | Use an agent to compress assets | [Smol](https://smolmac.com/) documents MCP and dedicated media tools. | Run the local CLI or stdio MCP server. Explicit output paths and a combined cap make the whole batch checkable. |
 
-## Same inputs, different settings
+## Whole-app comparison on Linux
 
-One earlier Linux VM experiment compared RustyClipper's browser edition with CompressO 4.3.0 on three synthetic images and two eight-second clips. The results are historical single runs. Only CompressO was tested head to head. Times include local encoding and exclude transfers.
+We ran the RustyClipper browser edition and CompressO 4.3.0 on the same Linux machine. Each pair used the same three source files, kept the original dimensions and had no file size cap. Counts below are total output bytes.
 
-| Configuration | RustyClipper browser | CompressO 4.3.0 |
-|---|---:|---:|
-| Defaults, five files | 18.1 s · 4,491,824 B | **14.8 s · 4,078,874 B** |
-| 1 MB per file | **18.1 s · 2,145,357 B** | 43.5 s · 2,624,378 B |
-| Under the 1 MB limit | 5 of 5 | 5 of 5 |
+| Request | RustyClipper web | CompressO | What we verified |
+|---|---:|---:|---|
+| Lossless PNG, RGB input | 5,176,278 | 3,450,925 | Every decoded pixel matched the source. |
+| Lossless PNG, RGBA input | 5,176,393 | 3,451,024 | The second run also preserved transparency. |
+| WebP, quality 90 | 500,602 | 620,526 | Chromium added an ICC profile. The encoded VP8 image data differed too. |
 
-CompressO won on default time and bytes. RustyClipper finished sooner with smaller files under the cap. The browser converted to WebP and WebM. CompressO used different settings and containers. No visual-quality winner can be inferred. [Individual outputs and retry results](capability-comparison.md)
+CompressO wrote **33.3% fewer PNG bytes** on both sets. RustyClipper web wrote **19.3% fewer WebP bytes** and scored higher RGB PSNR on each of the three test images, but the two products applied different metadata policies. Treat the WebP row as a qualified result. These numbers do not establish a speed ranking or performance across all file types.
+
+[Linux measurements and hashes](benchmarks/linux-results.json) · [Reproduction steps](benchmarks/README.md)
+
+## Matched WebP conversion
+
+Three identical, metadata-free RGB inputs went through RustyClipper, the isolated WebP function from CompressO 4.3.0 and cwebp. Each used lossy WebP quality 90, original dimensions, no metadata and no size cap. The three encoders produced **identical bytes on each image**, totaling 500,370 bytes per implementation. [Settings, hashes and reproduction steps](benchmarks/README.md)
+
+This result covers the encoder. The browser, preprocessing, queues and whole-app speed are separate questions. The earlier tests used different formats or quality policies, so they cannot rank the products.
+
+## RustyClipper and BloodyClipper
+
+The first [BloodyClipper](https://github.com/entrptaher/BloodyClipper) build uses Blood UI and calls the RustyClipper engine. With the same three inputs and one 2 MB combined limit, the Rust and Blood entry points each produced 594,295, 565,006 and 495,767 bytes. This checks that both front ends deliver the same file sizes. They share a codec implementation.
 
 ## Icon research
 

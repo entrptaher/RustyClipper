@@ -1,0 +1,91 @@
+{
+  "pillow": "12.2.0",
+  "cwebp": "1.6.0",
+  "quality": 90,
+  "files": [
+    {
+      "name": "photo.png",
+      "original_sha256": "42233d6f991f7a614eb24642d8eb77bb87c5d8914a41b174ae77dbc74deda2fa",
+      "input_sha256": "b8e668ac0d5dd8f48600ea1975ce1a988645f5260265dca2518f859ec073cc7f",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "input_bytes": 937026,
+      "results": {
+        "rustyclipper": {
+          "bytes": 117564,
+          "sha256": "6675ca81f2905a4687c1fecf07801ef20df4abdb83da0bdc30dc928538dd8fe8",
+          "rgb_psnr_db": 28.756
+        },
+        "cwebp": {
+          "bytes": 117564,
+          "sha256": "6675ca81f2905a4687c1fecf07801ef20df4abdb83da0bdc30dc928538dd8fe8",
+          "rgb_psnr_db": 28.756
+        },
+        "compresso_encoder": {
+          "bytes": 117564,
+          "sha256": "6675ca81f2905a4687c1fecf07801ef20df4abdb83da0bdc30dc928538dd8fe8",
+          "rgb_psnr_db": 28.756
+        }
+      },
+      "identical": true
+    },
+    {
+      "name": "graphic.png",
+      "original_sha256": "ab5cc4f1c6f304cf762f84d72d477a6e5d1a454f312f2b9fc435eba406c0010b",
+      "input_sha256": "d5f0f846c5fdac4408241093c815f4b9cdf90c86973be2184c78901b740ec2d2",
+      "dimensions": [
+        1280,
+        720
+      ],
+      "input_bytes": 94120,
+      "results": {
+        "rustyclipper": {
+          "bytes": 36754,
+          "sha256": "e5b8782fedde4c8b29995e6ace30192dacd81139bf09110bffdc0c40190d5e4d",
+          "rgb_psnr_db": 31.546
+        },
+        "cwebp": {
+          "bytes": 36754,
+          "sha256": "e5b8782fedde4c8b29995e6ace30192dacd81139bf09110bffdc0c40190d5e4d",
+          "rgb_psnr_db": 31.546
+        },
+        "compresso_encoder": {
+          "bytes": 36754,
+          "sha256": "e5b8782fedde4c8b29995e6ace30192dacd81139bf09110bffdc0c40190d5e4d",
+          "rgb_psnr_db": 31.546
+        }
+      },
+      "identical": true
+    },
+    {
+      "name": "bigphoto.png",
+      "original_sha256": "9e4e23bdf1d384225ffa0248b2698b0dfef90e3518a3b8d7ea94e93cd2fa7d7e",
+      "input_sha256": "6394f101cd3109c9bf91163726efbd9ae2b8351a496725462a8cdfd9a8bb34e5",
+      "dimensions": [
+        3840,
+        2160
+      ],
+      "input_bytes": 2721620,
+      "results": {
+        "rustyclipper": {
+          "bytes": 346052,
+          "sha256": "65df0d82888f17ca2571438e9aea6117de8f0f61461276138b082f097f4a9dc2",
+          "rgb_psnr_db": 29.98
+        },
+        "cwebp": {
+          "bytes": 346052,
+          "sha256": "65df0d82888f17ca2571438e9aea6117de8f0f61461276138b082f097f4a9dc2",
+          "rgb_psnr_db": 29.98
+        },
+        "compresso_encoder": {
+          "bytes": 346052,
+          "sha256": "65df0d82888f17ca2571438e9aea6117de8f0f61461276138b082f097f4a9dc2",
+          "rgb_psnr_db": 29.98
+        }
+      },
+      "identical": true
+    }
+  ]
+}
